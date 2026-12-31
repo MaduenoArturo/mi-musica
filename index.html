@@ -144,6 +144,21 @@
   .reproductor { bottom: calc(env(safe-area-inset-bottom) + 80px); }
   .reproductor.grande { bottom: 0; }
   body { padding-bottom: calc(env(safe-area-inset-bottom) + 300px); }
+  .extras { display: flex; flex: none; gap: 2px; }
+  .grande .extras { gap: 36px; margin-top: 4px; }
+  #verCola { width: 44px; height: 44px; display: grid; place-items: center; color: var(--malva); }
+  #verCola svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #colaPanel { width: 100%; max-width: 600px; max-height: 82vh; margin: auto auto 0; padding: 18px 14px calc(env(safe-area-inset-bottom) + 12px);
+    border-radius: 28px 28px 0 0; border-bottom: 0; }
+  #colaPanel[open] { display: flex; flex-direction: column; }
+  .colaCabeza { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
+  .colaCabeza h2 { margin: 0; }
+  #cerrarCola { padding: 8px 14px; color: var(--rosa); outline: none; }
+  #colaAhora { margin: 6px 8px 12px; color: var(--suave); font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #colaLista { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+  #colaLista li.moviendo { position: relative; z-index: 2; background: #4a4e69; box-shadow: 0 10px 24px #0008; }
+  .asa { flex: none; width: 44px; height: 50px; color: var(--malva); font-size: 20px; touch-action: none; cursor: grab; }
+  .asa:active { transform: none; }
 </style>
 </head>
 <body>
@@ -184,6 +199,15 @@
   <button class="cancelar" type="button">Cancelar</button>
 </dialog>
 
+<dialog id="colaPanel">
+  <div class="colaCabeza">
+    <h2>A continuación</h2>
+    <button id="cerrarCola" type="button">Listo</button>
+  </div>
+  <p id="colaAhora"></p>
+  <ul id="colaLista"></ul>
+</dialog>
+
 <footer class="reproductor">
   <audio id="audio" playsinline></audio>
   <button id="cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -191,7 +215,10 @@
     <img id="caratula" alt="" hidden>
     <div id="titulo">Nada sonando</div>
     <div id="deLista"></div>
+    <div class="extras">
     <button id="corazon" type="button" aria-label="Favorita" hidden><svg viewBox="0 0 24 24"><path d="M12 20.5C5 15.5 3 12 3 8.8 3 6.2 5 4.2 7.5 4.2c1.9 0 3.500 1.100 4.500 2.800 1-1.700 2.600-2.800 4.500-2.800C19 4.200 21 6.200 21 8.800c0 3.200-2 6.700-9 11.700z"/></svg></button>
+    <button id="verCola" type="button" aria-label="Cola de reproducción" hidden><svg viewBox="0 0 24 24"><path d="M3 6h13M3 12h9M3 18h9M16 12l6 4-6 4z"/></svg></button>
+    </div>
   </div>
   <input id="progreso" type="range" min="0" max="1000" value="0" aria-label="Avance de la canción">
   <div class="tiempos"><span id="transcurrido">0:00</span><span id="duracion">0:00</span></div>
@@ -231,7 +258,8 @@ let actualId = null;  // canción cargada
 let urlActual = null;
 let aleatorio = localStorage.getItem('aleatorio') === 'si';
 let repetir = localStorage.getItem('repetir') || 'todo'; // 'todo' (la lista), 'una' o 'no'
-let orden = [];       // ids en el orden mezclado, cuando aleatorio está activo
+let orden = [];       // la cola: ids en el orden en que van a sonar (vacía = hay que armarla)
+let quitadas = new Set(); // las que se sacaron de la cola a mano
 
 if (navigator.audioSession) navigator.audioSession.type = 'playback';
 
@@ -438,23 +466,119 @@ function cargar(cancion, reproducir) {
   const deslizar = cambia ? animarCambio() : null;
   anunciar(cancion);
   deslizar?.();
+  if ($('colaPanel').open) pintarCola();
   if (reproducir) tocar();
 }
 
-// Las canciones que van a sonar, en su orden (el de la lista o el mezclado).
+// La cola: las canciones que van a sonar, en orden. Se arma con la sección o lista desde la que
+// se tocó una canción, y después se puede reacomodar a mano.
 function cola() {
   let normal = cancionesDe(origen);
   if (!normal.length) { origen = null; normal = canciones; }
-  if (!aleatorio) return normal;
   const ids = normal.map(c => c.id);
-  const nuevo = !orden.length;
+  const nueva = !orden.length;
+  if (nueva) quitadas.clear();
   orden = orden.filter(id => ids.includes(id));
-  const faltan = ids.filter(id => !orden.includes(id));
-  // Las que faltan entran en posiciones al azar.
-  for (const id of faltan) orden.splice(Math.floor(Math.random() * (orden.length + 1)), 0, id);
+  for (const id of ids) {
+    if (orden.includes(id) || quitadas.has(id)) continue;
+    orden.splice(aleatorio ? Math.floor(Math.random() * (orden.length + 1)) : orden.length, 0, id);
+  }
   // Al mezclar de cero, la que suena va primero para que detrás queden todas las demás.
-  if (nuevo && orden.includes(actualId)) orden = [actualId, ...orden.filter(id => id !== actualId)];
+  if (nueva && aleatorio && orden.includes(actualId)) orden = [actualId, ...orden.filter(id => id !== actualId)];
   return orden.map(id => normal.find(c => c.id === id));
+}
+
+// Lo que falta por sonar. Con «repetir lista», después del final vuelven las del principio.
+function siguientes() {
+  const c = cola();
+  const i = c.findIndex(x => x.id === actualId);
+  const despues = c.slice(i + 1);
+  return repetir === 'no' || i < 0 ? despues : [...despues, ...c.slice(0, i)];
+}
+
+// Guarda el orden nuevo de lo que falta por sonar.
+function acomodar(ids) {
+  const antes = repetir === 'no' ? orden.slice(0, orden.indexOf(actualId) + 1) : orden.filter(id => id === actualId);
+  orden = [...antes, ...ids];
+}
+
+let moviendo = false;
+function pintarCola() {
+  if (moviendo) return;
+  const actual = canciones.find(c => c.id === actualId);
+  $('colaAhora').textContent = actual ? 'Sonando: ' + actual.nombre + (repetir === 'una' ? ' (en repetición)' : '') : '';
+  const faltan = actual ? siguientes() : [];
+  $('colaLista').replaceChildren(...faltan.map(filaCola));
+  if (!faltan.length) {
+    const vacio = document.createElement('li');
+    vacio.textContent = 'No hay más canciones en la cola.';
+    vacio.style.cssText = 'justify-content: center; padding: 20px; color: var(--suave)';
+    $('colaLista').append(vacio);
+  }
+}
+
+function filaCola(cancion) {
+  const li = document.createElement('li');
+  li.dataset.id = cancion.id;
+  const asa = boton('≡', 'asa', null);
+  asa.setAttribute('aria-label', 'Mover ' + cancion.nombre);
+  const tocarEsta = boton('', 'cancion', () => { direccion = 1; cargar(cancion, true); });
+  tocarEsta.append(...portadaYNombre(cancion));
+  const x = boton('✕', 'quitar', () => {
+    quitadas.add(cancion.id);
+    orden = orden.filter(id => id !== cancion.id);
+    pintarCola();
+  });
+  x.setAttribute('aria-label', 'Quitar de la cola ' + cancion.nombre);
+  li.append(asa, tocarEsta, x);
+  arrastrable(li, asa);
+  return li;
+}
+
+// Arrastrar desde ≡ para cambiar de posición: las demás filas se hacen a un lado.
+function arrastrable(li, asa) {
+  asa.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || moviendo) return;
+    e.preventDefault();
+    const caja = $('colaLista');
+    const filas = [...caja.children];
+    const desde = filas.indexOf(li);
+    const paso = filas.length > 1 ? filas[1].offsetTop - filas[0].offsetTop : li.offsetHeight;
+    const inicio = e.clientY + caja.scrollTop;
+    let hasta = desde;
+    moviendo = true;
+    li.classList.add('moviendo');
+    asa.setPointerCapture(e.pointerId);
+    const mover_ = ev => {
+      const borde = caja.getBoundingClientRect();
+      if (ev.clientY < borde.top + 40) caja.scrollTop -= 12;
+      if (ev.clientY > borde.bottom - 40) caja.scrollTop += 12;
+      const dy = Math.max(-desde * paso, Math.min((filas.length - 1 - desde) * paso, ev.clientY + caja.scrollTop - inicio));
+      hasta = desde + Math.round(dy / paso);
+      li.style.transform = `translateY(${dy}px)`;
+      filas.forEach((f, i) => {
+        if (f === li) return;
+        const corre = i > desde && i <= hasta ? -paso : i < desde && i >= hasta ? paso : 0;
+        f.style.transition = 'transform .2s';
+        f.style.transform = corre ? `translateY(${corre}px)` : '';
+      });
+    };
+    const fin = ev => {
+      asa.removeEventListener('pointermove', mover_);
+      asa.removeEventListener('pointerup', fin);
+      asa.removeEventListener('pointercancel', fin);
+      moviendo = false;
+      if (ev.type === 'pointerup' && hasta !== desde) {
+        const ids = filas.map(f => Number(f.dataset.id));
+        ids.splice(hasta, 0, ...ids.splice(desde, 1));
+        acomodar(ids);
+      }
+      pintarCola();
+    };
+    asa.addEventListener('pointermove', mover_);
+    asa.addEventListener('pointerup', fin);
+    asa.addEventListener('pointercancel', fin);
+  });
 }
 
 // Siguiente (+1) o anterior (-1) dentro de lo que está sonando.
@@ -494,7 +618,8 @@ function vaciarReproductor() {
   audio.load();
   $('titulo').textContent = 'Nada sonando';
   $('caratula').hidden = true;
-  $('corazon').hidden = true;
+  $('corazon').hidden = $('verCola').hidden = true;
+  $('colaPanel').close();
   $('deLista').textContent = '';
   ampliar(false);
   $('play').classList.remove('sonando');
@@ -681,7 +806,7 @@ function pintar() {
 
 function pintarCorazon() {
   const c = canciones.find(x => x.id === actualId);
-  $('corazon').hidden = !c;
+  $('corazon').hidden = $('verCola').hidden = !c;
   $('corazon').classList.toggle('activa', !!c?.favorita);
   $('corazon').setAttribute('aria-pressed', !!c?.favorita);
 }
@@ -882,6 +1007,17 @@ for (const b of barra.querySelectorAll('button')) b.onclick = () => { if (b.data
 audio.addEventListener('error', () => {
   if (actualId !== null) aviso.textContent = 'No se pudo reproducir esta canción. Quítala y vuelve a añadirla.';
 });
+
+$('verCola').onclick = e => {
+  e.stopPropagation(); // que no abra la pantalla grande
+  pintarCola();
+  $('colaPanel').showModal();
+  $('colaLista').scrollTop = 0;
+};
+$('cerrarCola').onclick = () => $('colaPanel').close();
+$('colaPanel').onclick = e => { // tocar fuera lo cierra
+  if (e.target === $('colaPanel') && e.clientY < $('colaPanel').getBoundingClientRect().top) $('colaPanel').close();
+};
 
 $('buscar').oninput = pintar;
 $('buscar').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; // esconde el teclado
