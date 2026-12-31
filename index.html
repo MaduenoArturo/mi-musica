@@ -267,6 +267,7 @@
     <input id="archivos" type="file" accept=".mp3,.m4a,.wav,.aac,.flac" multiple hidden>
   </label>
   <button id="abrirYT" type="button" class="cuadrado" aria-label="Descargar de YouTube"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+  <button id="actualizar" type="button" class="cuadrado" aria-label="Actualizar" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L4 8M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"/></svg></button>
   <button id="verComo" type="button" class="cuadrado" hidden></button>
 </header>
 <nav id="vista" aria-label="Biblioteca y listas"></nav>
@@ -1162,6 +1163,7 @@ function pintar() {
   $('renombrar').hidden = $('portadaLista').hidden = $('borrarLista').hidden = !enLista;
   $('importar').hidden = vista !== null;
   $('abrirYT').hidden = vista !== null || !!seleccion;
+  $('actualizar').hidden = !enIPhone || !servidorYT || vista !== null || !!seleccion;
   pintarTraer();
   $('elegirDeBiblioteca').hidden = !enLista;
   $('elegirDeBiblioteca').textContent = eligiendo ? '✓ Listo' : '＋ Elegir canciones';
@@ -1482,7 +1484,6 @@ function estadoYT(mensaje, tipo = '') {
 const enIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let esperando = []; // nombres que el PC tiene guardados para este teléfono
 let trayendo = false;
-$('ytBajar').textContent = enIPhone ? 'Descargar' : 'Enviar al iPhone';
 
 function pintarTraer() {
   const n = esperando.length;
@@ -1492,15 +1493,26 @@ function pintarTraer() {
 }
 
 async function mirarBandeja() {
-  if (!enIPhone || !servidorYT || trayendo) return;
+  if (!enIPhone || !servidorYT || trayendo) return false;
+  let responde = false;
   try {
     const r = await fetch(servidorYT + '/bandeja', { signal: AbortSignal.timeout(8000) });
-    if (r.ok) esperando = (await r.json()).canciones;
+    if (r.ok) { esperando = (await r.json()).canciones; responde = true; }
   } catch {
     esperando = []; // PC apagado: no se muestra nada
   }
   pintarTraer();
+  return responde;
 }
+
+$('actualizar').onclick = async () => {
+  avisarNota('Buscando canciones…');
+  const responde = await mirarBandeja();
+  const n = esperando.length;
+  avisarNota(!responde ? '✕ Tu PC no responde' : !n ? 'No hay canciones nuevas' : n === 1 ? 'Hay 1 canción para traer' : `Hay ${n} canciones para traer`);
+};
+// Mientras la app está a la vista, pregunta sola cada 20 segundos.
+setInterval(() => { if (!document.hidden) mirarBandeja(); }, 20000);
 
 async function traer() {
   trayendo = true;
@@ -1556,22 +1568,14 @@ async function descargarYT() {
   const url = $('ytEnlace').value.trim();
   if (!url) return estadoYT('Pega primero un enlace.', 'mal');
   descargando = true;
-  estadoYT(enIPhone ? 'Descargando en tu PC… No cierres la app.' : 'Descargando para tu iPhone…');
+  estadoYT('Descargando en tu PC… No cierres la app.');
   let mensaje, tipo = 'mal';
   try {
-    const r = await fetch(servidorYT + (enIPhone ? '/descargar' : '/enviar'), {
+    const r = await fetch(servidorYT + '/descargar', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }), signal: AbortSignal.timeout(300000),
     });
     if (!r.ok) throw new Error((await r.json()).error);
-    if (!enIPhone) {
-      const enviada = (await r.json()).nombre.replace(/\.[^.]+$/, '');
-      descargando = false;
-      $('ytEnlace').value = '';
-      estadoYT(`✓ Lista para tu iPhone: ${enviada}. Abre Nocta allí y toca «Traer».`, 'bien');
-      if (!$('yt').open) avisarNota('✓ Lista para tu iPhone');
-      return;
-    }
     const nombre = decodeURIComponent(r.headers.get('X-Nombre') || 'cancion.mp3');
     const archivo = new File([await r.blob()], nombre, { type: 'audio/mpeg' });
     const antes = canciones.length;
@@ -1591,6 +1595,7 @@ async function descargarYT() {
 }
 
 $('abrirYT').onclick = () => {
+  if (!enIPhone) return window.open('enviar.html', '_blank'); // en el PC hay una pantalla aparte
   $('yt').showModal();
   if (!descargando) comprobarPC();
 };
@@ -1609,6 +1614,7 @@ $('ytGuardar').onclick = () => {
   localStorage.setItem('servidorYT', direccion);
   comprobarPC();
   mirarBandeja();
+  pintar();
 };
 
 // Pantalla grande: es el mismo reproductor, ocupando todo.

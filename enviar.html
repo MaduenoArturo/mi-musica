@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nocta · Enviar al iPhone</title>
+<link rel="icon" href="icono-180.png">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: #22223b; }
+  body { font-family: system-ui, sans-serif; color: #fbf8ff; max-width: 620px; margin: 0 auto; padding: 28px 18px 48px; }
+  h1 { display: flex; align-items: center; gap: 12px; font-size: 28px; margin: 0 0 20px; }
+  h1 img { width: 40px; height: 40px; border-radius: 12px; }
+  input { width: 100%; padding: 14px 16px; border-radius: 16px; border: 1px solid #fbf8ff1f; background: #34325a; color: inherit; font: inherit; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 16px; padding: 13px 18px; cursor: pointer; color: inherit; background: #fbf8ff14; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.principal { background: linear-gradient(135deg, #c9a4ff, #ff9ed2); color: #22223b; }
+  .fila { display: flex; gap: 10px; margin-top: 10px; }
+  .fila button { flex: 1; }
+  .estado { margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; background: #fbf8ff14; font-size: 14px; overflow-wrap: anywhere; }
+  .bien { background: #3ddc8426; color: #8ff0b8; }
+  .mal { background: #ff5c7a26; color: #ffb0be; }
+  ul { list-style: none; padding: 0; display: grid; gap: 6px; }
+  li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-radius: 14px; background: #4a4e6966; font-size: 14px; }
+  li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li span:last-child { flex: none; color: #c6bbee; }
+  .pie { color: #c6bbee; font-size: 14px; }
+  a { color: #c9a4ff; }
+</style>
+</head>
+<body>
+<h1><img src="icono-180.png" alt="">Enviar al iPhone</h1>
+
+<p id="conexion" class="estado" role="status"></p>
+<div class="fila">
+  <input id="servidor" type="text" placeholder="https://tu-pc.xxxx.ts.net" aria-label="Dirección de tu PC" hidden>
+  <button id="guardar" type="button" style="flex: none" hidden>Guardar</button>
+</div>
+
+<div class="fila"><input id="enlace" type="text" placeholder="Pega un enlace de YouTube o de una playlist" aria-label="Enlace"></div>
+<div class="fila">
+  <button id="enviar" class="principal" type="button" disabled>Enviar</button>
+  <button id="enviarLista" type="button" hidden>Enviar toda la playlist</button>
+  <button id="detener" type="button" hidden>Detener</button>
+</div>
+
+<p id="resumen" class="estado" role="status" hidden></p>
+<ul id="canciones"></ul>
+<p id="bandeja" class="pie"></p>
+<p class="pie"><a href="./">Volver a Nocta</a> · <a href="#" id="cambiar">Dirección de mi PC</a></p>
+
+<script>
+const $ = id => document.getElementById(id);
+const enEstePC = ['localhost', '127.0.0.1'].includes(location.hostname);
+let servidor = localStorage.getItem('servidorYT') || (enEstePC ? 'http://127.0.0.1:8765' : '');
+let listo = false, enviando = false, parar = false;
+
+function mostrar(id, mensaje, tipo = '') {
+  $(id).textContent = mensaje;
+  $(id).className = 'estado ' + tipo;
+  $(id).hidden = false;
+}
+
+// Una playlist tiene «list=» en el enlace; si además trae «v=», también es un video suelto.
+function partes(texto) {
+  try {
+    const u = new URL(texto);
+    return { lista: u.searchParams.has('list'), video: u.pathname !== '/playlist' };
+  } catch {
+    return { lista: false, video: true };
+  }
+}
+
+function pintarBotones() {
+  const texto = $('enlace').value.trim();
+  const p = partes(texto);
+  $('enviar').hidden = !p.video;
+  $('enviar').textContent = p.lista ? 'Solo esta canción' : 'Enviar';
+  $('enviarLista').hidden = !p.lista;
+  $('enviar').disabled = $('enviarLista').disabled = !listo || enviando || !texto;
+  $('detener').hidden = !enviando;
+}
+
+async function pedir(ruta, cuerpo, limite = 300000) {
+  const opciones = { signal: AbortSignal.timeout(limite) };
+  if (cuerpo) Object.assign(opciones, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+  const r = await fetch(servidor + ruta, opciones);
+  const datos = await r.json();
+  if (!r.ok) throw new Error(datos.error);
+  return datos;
+}
+
+// Los mensajes del PC llegan como Error; lo demás es que se cortó la conexión.
+const motivo = e => e.name === 'Error' && e.message ? e.message : 'Se cortó la conexión con el PC.';
+
+async function comprobar() {
+  if (enviando) return;
+  if (!servidor) {
+    $('servidor').hidden = $('guardar').hidden = false;
+    return mostrar('conexion', 'Primero escribe la dirección de tu PC.');
+  }
+  try {
+    await pedir('/estado', null, 8000);
+    listo = true;
+    mostrar('conexion', '✓ Todo correcto: tu PC está listo.', 'bien');
+    const n = (await pedir('/bandeja', null, 8000)).canciones.length;
+    $('bandeja').textContent = !n ? 'La bandeja está vacía.' : n === 1 ? '1 canción esperando al iPhone.' : n + ' canciones esperando al iPhone.';
+  } catch {
+    listo = false;
+    mostrar('conexion', '✕ No me puedo conectar. Abre iniciar-descargas.bat y revisa que Tailscale esté conectado.', 'mal');
+    $('bandeja').textContent = '';
+  }
+  pintarBotones();
+}
+
+// Las manda de una en una, para ver el avance y que un fallo no detenga las demás.
+async function mandar(videos) {
+  let bien = 0;
+  const filas = videos.map(v => {
+    const li = document.createElement('li');
+    const nombre = Object.assign(document.createElement('span'), { textContent: v.titulo });
+    const estado = Object.assign(document.createElement('span'), { textContent: 'En espera' });
+    li.append(nombre, estado);
+    return { li, nombre, estado };
+  });
+  $('canciones').replaceChildren(...filas.map(f => f.li));
+  for (const [i, v] of videos.entries()) {
+    if (parar) { filas[i].estado.textContent = 'Cancelada'; continue; }
+    filas[i].estado.textContent = 'Descargando…';
+    mostrar('resumen', `Enviando ${i + 1} de ${videos.length}. Deja esta pestaña abierta.`);
+    try {
+      const { nombre } = await pedir('/enviar', { url: v.url });
+      filas[i].nombre.textContent = nombre.replace(/\.mp3$/i, '');
+      filas[i].estado.textContent = '✓ Lista';
+      bien++;
+    } catch (e) {
+      filas[i].estado.textContent = '✕ Falló';
+      filas[i].li.title = motivo(e);
+    }
+  }
+  return bien;
+}
+
+async function enviar(todaLaLista) {
+  const url = $('enlace').value.trim();
+  enviando = true;
+  parar = false;
+  pintarBotones();
+  let mensaje, tipo = 'mal';
+  try {
+    let videos = [{ url, titulo: url }], aviso = '';
+    if (todaLaLista) {
+      $('canciones').replaceChildren();
+      mostrar('resumen', 'Leyendo la playlist…');
+      const respuesta = await pedir('/lista', { url });
+      videos = respuesta.videos;
+      if (videos.length === respuesta.maximo) aviso = ` (solo las primeras ${respuesta.maximo})`;
+    }
+    const bien = await mandar(videos);
+    if (bien) [mensaje, tipo] = [`✓ ${bien} de ${videos.length} listas para tu iPhone${aviso}. En el iPhone, toca «Traer».`, 'bien'];
+    else mensaje = '✕ No se envió ninguna. Pasa el ratón sobre una para ver el motivo.';
+    if (bien === videos.length) $('enlace').value = '';
+  } catch (e) {
+    mensaje = '✕ ' + motivo(e);
+  }
+  enviando = false;
+  mostrar('resumen', mensaje, tipo);
+  comprobar();
+}
+
+$('enlace').oninput = pintarBotones;
+$('enviar').onclick = () => enviar(false);
+$('enviarLista').onclick = () => enviar(true);
+$('detener').onclick = () => { parar = true; mostrar('resumen', 'Se detiene al terminar la canción actual.'); };
+$('cambiar').onclick = e => {
+  e.preventDefault();
+  $('servidor').value = servidor;
+  $('servidor').hidden = $('guardar').hidden = !$('servidor').hidden;
+};
+$('guardar').onclick = () => {
+  let direccion = $('servidor').value.trim().replace(/\/+$/, '');
+  if (direccion && !/^https?:\/\//i.test(direccion)) direccion = 'https://' + direccion;
+  localStorage.setItem('servidorYT', servidor = direccion);
+  $('servidor').hidden = $('guardar').hidden = true;
+  comprobar();
+};
+addEventListener('beforeunload', e => { if (enviando) e.preventDefault(); });
+setInterval(() => { if (!document.hidden) comprobar(); }, 20000);
+pintarBotones();
+comprobar();
+</script>
+</body>
+</html>
