@@ -186,6 +186,9 @@ async function verCanciones() {
   pintarBotones();
 }
 
+// El nombre de la pestaña dice cómo va, para verlo sin entrar en ella.
+const TITULO = document.title;
+
 // Las manda de una en una, para ver el avance y que un fallo no detenga las demás.
 async function mandar(videos, lista) {
   let bien = 0;
@@ -200,6 +203,7 @@ async function mandar(videos, lista) {
   for (const [i, v] of videos.entries()) {
     if (parar) { filas[i].estado.textContent = 'Cancelada'; continue; }
     filas[i].estado.textContent = 'Descargando…';
+    document.title = `⬇ ${i + 1} de ${videos.length} · Descargando`;
     mostrar('resumen', `Enviando ${i + 1} de ${videos.length}. Deja esta pestaña abierta.`);
     try {
       const { nombre } = await pedir('/enviar', { url: v.url, lista });
@@ -226,6 +230,7 @@ async function enviar(todaLaLista) {
     const videos = todaLaLista ? porEnviar : [{ url, titulo: url }];
     porEnviar = null;
     const bien = await mandar(videos, lista);
+    document.title = `${bien === videos.length ? '✓' : '⚠'} ${bien} de ${videos.length} listas`;
     if (bien) [mensaje, tipo] = [`✓ ${bien} de ${videos.length} listas para tu iPhone. En el iPhone, ve a Ajustes y toca «Traer».`, 'bien'];
     else mensaje = '✕ No se envió ninguna. Pasa el ratón sobre una para ver el motivo.';
     if (bien === videos.length) $('enlace').value = '';
@@ -237,7 +242,7 @@ async function enviar(todaLaLista) {
   comprobar();
 }
 
-$('enlace').oninput = () => { if (!enviando) olvidarRevision(); pintarBotones(); };
+$('enlace').oninput = () => { if (!enviando) { olvidarRevision(); document.title = TITULO; } pintarBotones(); };
 $('enviar').onclick = () => enviar(false);
 $('enviarLista').onclick = () => porEnviar ? enviar(true) : verCanciones();
 $('detener').onclick = () => { parar = true; mostrar('resumen', 'Se detiene al terminar la canción actual.'); };
