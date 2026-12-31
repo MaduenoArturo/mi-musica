@@ -165,6 +165,29 @@
   .asa { flex: none; width: 44px; height: 50px; color: var(--malva); font-size: 20px; touch-action: none; cursor: grab; }
   .asa:active { transform: none; }
   .asa + .cancion { padding-left: 2px; }
+  @property --tinte { syntax: '<color>'; inherits: true; initial-value: #6d5aa8; }
+  .reproductor { transition: --tinte .7s; }
+  .reproductor.grande { background: radial-gradient(130% 65% at 50% 18%, var(--tinte), transparent 72%),
+      linear-gradient(180deg, color-mix(in srgb, var(--tinte) 65%, var(--noche)), var(--noche) 82%); }
+  .busqueda { display: flex; align-items: center; gap: 8px; }
+  .busqueda #buscar { flex: 1; min-width: 0; }
+  #ordenar { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: #4a4e6966; border: 1px solid #fbf8ff1f; color: var(--malva); }
+  #ordenar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #ordenMenu h2 { text-align: center; }
+  #ordenMenu button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 16px; background: #fbf8ff14; }
+  #ordenMenu button.activa { background: linear-gradient(135deg, #c9a4ff, #ff9ed2); color: var(--noche); }
+  #ordenMenu button:focus { outline: none; }
+  .portada { position: relative; overflow: hidden; }
+  .barras { display: none; position: absolute; inset: 0; justify-content: center; align-items: flex-end; gap: 3px; padding-bottom: 14px; background: #22223b80; }
+  .barras i { width: 4px; height: 20px; border-radius: 2px; background: #fff; transform-origin: bottom; transform: scaleY(.35);
+    animation: barra .9s ease-in-out infinite alternate; animation-play-state: paused; }
+  .barras i:nth-child(2) { animation-duration: .6s; animation-delay: -.3s; }
+  .barras i:nth-child(3) { animation-duration: .75s; animation-delay: -.5s; }
+  body.tocando .barras i { animation-play-state: running; }
+  li.actual .barras { display: flex; }
+  li.actual .portada { font-size: 0; }
+  @keyframes barra { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) { .barras i { animation: none; } }
 </style>
 </head>
 <body>
@@ -182,7 +205,10 @@
   <button id="renombrar" class="enlace">Renombrar</button>
   <button id="borrarLista" class="enlace">Borrar lista</button>
 </div>
-<input id="buscar" type="search" placeholder="Buscar canción" aria-label="Buscar canción" autocomplete="off" hidden>
+<div class="busqueda">
+  <input id="buscar" type="search" placeholder="Buscar canción" aria-label="Buscar canción" autocomplete="off" hidden>
+  <button id="ordenar" type="button" aria-label="Ordenar" hidden><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg></button>
+</div>
 <p id="aviso" role="status"></p>
 <ul id="lista"></ul>
 
@@ -213,6 +239,13 @@
   </div>
   <p id="colaAhora"></p>
   <ul id="colaLista"></ul>
+</dialog>
+
+<dialog id="ordenMenu">
+  <h2>Ordenar biblioteca</h2>
+  <button type="button" data-o="nombre">Por nombre (A–Z)</button>
+  <button type="button" data-o="recientes">Las más recientes primero</button>
+  <button type="button" data-o="antiguas">En el orden en que las añadí</button>
 </dialog>
 
 <footer class="reproductor">
@@ -257,6 +290,7 @@ let canciones = [];   // biblioteca guardada
 let listas = [];      // { id, nombre, ids: [id de canción] }
 let vista = null;     // lo que se ve: null = biblioteca, 'fav', id de una lista o 'ninguna'
 let seccion = 'biblioteca';
+let ordenBiblioteca = localStorage.getItem('ordenBiblioteca') || 'antiguas';
 let listaActual = null; // última lista vista
 let datos = new Map();  // id de canción -> { nombre, favorita }
 let eligiendo = false;
@@ -415,12 +449,38 @@ function portadaPropia(id) {
   return dibujadas.get(a + b);
 }
 
+// Color principal de una portada: promedio que da más peso a los colores vivos.
+const tintes = new Map();
+async function tintar(foto, id) {
+  if (!tintes.has(foto)) {
+    const img = new Image();
+    img.src = foto;
+    await img.decode();
+    const g = Object.assign(document.createElement('canvas'), { width: 24, height: 24 }).getContext('2d');
+    g.drawImage(img, 0, 0, 24, 24);
+    const d = g.getImageData(0, 0, 24, 24).data;
+    let r = 0, v = 0, a = 0, total = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const peso = (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2])) / 255 + .05;
+      r += d[i] * peso; v += d[i + 1] * peso; a += d[i + 2] * peso; total += peso;
+    }
+    [r, v, a] = [r, v, a].map(x => x / total / 255);
+    const max = Math.max(r, v, a), min = Math.min(r, v, a), c = max - min, luz = (max + min) / 2;
+    const tono = !c ? 0 : 60 * (max === r ? ((v - a) / c + 6) % 6 : max === v ? (a - r) / c + 2 : (r - v) / c + 4);
+    const viveza = c < .06 ? 0 : Math.max(.4, c / (1 - Math.abs(2 * luz - 1)));
+    // La luz se limita para que las letras blancas siempre se lean.
+    tintes.set(foto, `hsl(${Math.round(tono)} ${Math.round(Math.min(viveza, .65) * 100)}% ${Math.round(Math.min(Math.max(luz, .3), .5) * 100)}%)`);
+  }
+  if (id === actualId) document.querySelector('.reproductor').style.setProperty('--tinte', tintes.get(foto));
+}
+
 // Lo que se ve en el reproductor y en la pantalla bloqueada.
 function anunciar(cancion) {
   const foto = portadas.get(cancion.id) || portadaPropia(cancion.id);
   $('titulo').textContent = cancion.nombre;
   $('caratula').src = foto;
   $('caratula').hidden = false;
+  tintar(foto, cancion.id).catch(e => console.warn('Sin color de portada:', e?.name));
   $('deLista').textContent = origen === 'fav' ? 'Favoritos' : listas.find(x => x.id === origen)?.nombre ?? 'Biblioteca';
   pintarCorazon();
   if ('mediaSession' in navigator) {
@@ -433,7 +493,10 @@ function anunciar(cancion) {
 
 // --- Reproductor ---
 function cancionesDe(idLista) {
-  if (idLista === null) return canciones;
+  if (idLista === null) {
+    if (ordenBiblioteca === 'nombre') return [...canciones].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base', numeric: true }));
+    return ordenBiblioteca === 'recientes' ? [...canciones].reverse() : canciones;
+  }
   if (idLista === 'fav') {
     const puesto = c => datos.get(c.id)?.puesto ?? 1e9; // las nuevas van al final
     return canciones.filter(c => c.favorita).sort((a, b) => puesto(a) - puesto(b));
@@ -485,7 +548,7 @@ function cargar(cancion, reproducir) {
 // se tocó una canción, y después se puede reacomodar a mano.
 function cola() {
   let normal = cancionesDe(origen);
-  if (!normal.length) { origen = null; normal = canciones; }
+  if (!normal.length) { origen = null; normal = cancionesDe(null); }
   const nueva = !orden.length;
   if (nueva) { quitadas.clear(); agregadas.clear(); }
   const ids = normal.map(c => c.id);
@@ -686,7 +749,7 @@ const simple = t => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCas
 
 function marcar() {
   for (const li of lista.children) {
-    li.classList.toggle('actual', vista === origen && Number(li.dataset.id) === actualId);
+    li.classList.toggle('actual', !eligiendo && Number(li.dataset.id) === actualId);
   }
 }
 
@@ -708,6 +771,10 @@ function portadaYNombre(cancion) {
   const foto = portadas.get(cancion.id);
   if (foto) portada.style.backgroundImage = `url("${foto}")`;
   else portada.textContent = '♪';
+  const barras = document.createElement('span');
+  barras.className = 'barras';
+  barras.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
+  portada.append(barras);
   const nombre = document.createElement('span');
   nombre.className = 'nombre';
   nombre.textContent = cancion.nombre;
@@ -867,6 +934,7 @@ function pintar() {
 
   const todas = eligiendo ? canciones : cancionesDe(vista);
   $('buscar').hidden = !todas.length;
+  $('ordenar').hidden = vista !== null || todas.length < 2;
   const busqueda = todas.length ? simple($('buscar').value.trim()) : '';
   const visibles = todas.filter(c => simple(c.nombre).includes(busqueda));
   lista.replaceChildren(...visibles.map(fila));
@@ -902,7 +970,7 @@ async function recargar() {
     c.favorita = !!d?.favorita;
   }
   pintar();
-  if (actualId === null && canciones.length) cargar(canciones[0], false);
+  if (actualId === null && canciones.length) cargar(cancionesDe(null)[0], false);
   leerPortadas();
 }
 
@@ -1036,26 +1104,41 @@ function ampliar(si, desde = 0) {
 $('abrir').onclick = () => { if (actualId !== null) ampliar(true); };
 $('cerrar').onclick = () => ampliar(false);
 
-// El panel sigue al dedo; si se baja lo suficiente (o rápido) se cierra, y si no, vuelve.
+// En la pantalla grande: deslizar a los lados cambia de canción y hacia abajo la cierra.
 let arrastre = null;
 const panel = document.querySelector('.reproductor');
 panel.addEventListener('pointerdown', e => {
   if (!panel.classList.contains('grande') || !e.isPrimary || e.target.closest('button, input')) return;
-  arrastre = { id: e.pointerId, y: e.clientY, t: e.timeStamp, bajado: 0 };
+  arrastre = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, bajado: 0, eje: null };
   panel.setPointerCapture(e.pointerId);
 });
 panel.addEventListener('pointermove', e => {
   if (e.pointerId !== arrastre?.id) return;
-  arrastre.bajado = Math.max(0, e.clientY - arrastre.y);
-  panel.style.transform = `translateY(${arrastre.bajado}px)`;
+  const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
+  if (!arrastre.eje && Math.hypot(dx, dy) > 10) arrastre.eje = Math.abs(dx) > Math.abs(dy) ? 'lado' : 'abajo';
+  if (arrastre.eje === 'lado') {
+    arrastre.dx = dx;
+    $('caratula').style.translate = dx + 'px 0';
+  } else if (arrastre.eje === 'abajo') {
+    arrastre.bajado = Math.max(0, dy);
+    panel.style.transform = `translateY(${arrastre.bajado}px)`;
+  }
 });
 function soltar(e) {
   if (e.pointerId !== arrastre?.id) return;
-  const { bajado, t } = arrastre;
+  const { dx, bajado, t } = arrastre;
   arrastre = null;
   panel.style.transform = '';
+  const vale = e.type === 'pointerup';
+  if (dx) {
+    const antes = actualId;
+    if (vale && Math.abs(dx) > 70) mover(dx < 0 ? 1 : -1); // copia la portada desde donde quedó
+    $('caratula').style.translate = '';
+    if (actualId === antes) $('caratula').animate([{ translate: dx + 'px 0' }, { translate: '0 0' }], { duration: 250, easing: 'ease-out' });
+    return;
+  }
   const rapido = bajado > 70 && bajado / (e.timeStamp - t) > .5;
-  if (e.type === 'pointerup' && (bajado > 130 || rapido)) ampliar(false, bajado);
+  if (vale && (bajado > 130 || rapido)) ampliar(false, bajado);
   else if (bajado) panel.animate([{ transform: `translateY(${bajado}px)` }, { transform: 'translateY(0)' }], { duration: 250, easing: 'ease-out' });
 }
 panel.addEventListener('pointerup', soltar);
@@ -1094,6 +1177,23 @@ $('colaPanel').onclick = e => { // tocar fuera lo cierra
   if (e.target === $('colaPanel') && e.clientY < $('colaPanel').getBoundingClientRect().top) $('colaPanel').close();
 };
 
+$('ordenar').onclick = () => {
+  for (const b of $('ordenMenu').querySelectorAll('button')) b.classList.toggle('activa', b.dataset.o === ordenBiblioteca);
+  $('ordenMenu').showModal();
+};
+$('ordenMenu').onclick = e => {
+  const elegido = e.target.dataset.o;
+  if (elegido) {
+    ordenBiblioteca = elegido;
+    localStorage.setItem('ordenBiblioteca', elegido);
+    if (origen === null && !aleatorio) orden = []; // la cola sigue el orden nuevo
+    pintar();
+  }
+  const caja = $('ordenMenu').getBoundingClientRect();
+  const fuera = e.target === $('ordenMenu') && (e.clientY < caja.top || e.clientY > caja.bottom || e.clientX < caja.left || e.clientX > caja.right);
+  if (elegido || fuera) $('ordenMenu').close();
+};
+
 $('buscar').oninput = pintar;
 $('buscar').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; // esconde el teclado
 
@@ -1117,6 +1217,7 @@ pintarModos();
 for (const evento of ['play', 'pause', 'emptied']) audio.addEventListener(evento, () => {
   $('play').classList.toggle('sonando', !audio.paused);
   document.querySelector('.reproductor').classList.toggle('tocando', !audio.paused);
+  document.body.classList.toggle('tocando', !audio.paused);
 });
 for (const evento of ['timeupdate', 'loadedmetadata']) audio.addEventListener(evento, pintarProgreso);
 $('progreso').oninput = e => {
