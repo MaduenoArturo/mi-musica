@@ -158,7 +158,7 @@ async function enviar(todaLaLista) {
       if (videos.length === respuesta.maximo) aviso = ` (solo las primeras ${respuesta.maximo})`;
     }
     const bien = await mandar(videos);
-    if (bien) [mensaje, tipo] = [`✓ ${bien} de ${videos.length} listas para tu iPhone${aviso}. En el iPhone, toca «Traer».`, 'bien'];
+    if (bien) [mensaje, tipo] = [`✓ ${bien} de ${videos.length} listas para tu iPhone${aviso}. En el iPhone, ve a Ajustes y toca «Traer».`, 'bien'];
     else mensaje = '✕ No se envió ninguna. Pasa el ratón sobre una para ver el motivo.';
     if (bien === videos.length) $('enlace').value = '';
   } catch (e) {

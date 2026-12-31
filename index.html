@@ -245,7 +245,6 @@
     padding: 11px 18px; border-radius: 99px; background: var(--crema); color: var(--noche); font-size: 14px; font-weight: 600;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 10px 30px #0008; pointer-events: none; opacity: 0; transition: opacity .25s; }
   #nota.visible { opacity: 1; }
-  #yt h2 { text-align: center; }
   #yt input { width: 100%; margin-top: 10px; padding: 13px 16px; border-radius: 16px; border: 1px solid #fbf8ff1f; background: var(--noche);
     font: inherit; font-size: 16px; color: var(--crema); }
   #yt button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 16px; background: #fbf8ff14; }
@@ -256,7 +255,11 @@
   #ytEstado { margin: 0; padding: 12px 14px; border-radius: 16px; background: #fbf8ff14; font-size: 14px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
   #ytEstado.bien { background: #3ddc8426; color: #8ff0b8; }
   #ytEstado.mal { background: #ff5c7a26; color: #ffb0be; }
-  #traer { display: block; width: 100%; margin: 0 0 12px; padding: 13px; border-radius: 16px; border: 1px dashed var(--rosa); color: var(--rosa); }
+  #yt #traer { border: 1px dashed var(--rosa); background: none; color: var(--rosa); }
+  #yt .tarjeta p, #yt #ytEstado { margin: 0; color: var(--crema); }
+  #yt #ytEstado.bien { color: #8ff0b8; }
+  #yt #ytEstado.mal { color: #ffb0be; }
+  #secciones button.pendiente::after { content: ''; position: absolute; top: 5px; right: calc(50% - 17px); width: 9px; height: 9px; border-radius: 50%; background: var(--fuerte); }
 </style>
 </head>
 <body>
@@ -266,12 +269,9 @@
   <label id="importar" class="principal">＋ Añadir canciones
     <input id="archivos" type="file" accept=".mp3,.m4a,.wav,.aac,.flac" multiple hidden>
   </label>
-  <button id="abrirYT" type="button" class="cuadrado" aria-label="Descargar de YouTube"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
-  <button id="actualizar" type="button" class="cuadrado" aria-label="Actualizar" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L4 8M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4"/></svg></button>
   <button id="verComo" type="button" class="cuadrado" hidden></button>
 </header>
 <nav id="vista" aria-label="Biblioteca y listas"></nav>
-<button id="traer" type="button" hidden></button>
 
 <div class="acciones">
   <button id="elegirDeBiblioteca" class="principal">Elegir canciones</button>
@@ -289,6 +289,23 @@
 <div id="rejilla" hidden></div>
 
 <div id="ajustes" hidden>
+  <section class="tarjeta" id="yt">
+    <h2>Canciones de YouTube</h2>
+    <p id="ytEstado" role="status"></p>
+    <button id="traer" type="button" hidden></button>
+    <div id="ytPedir">
+      <input id="ytEnlace" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega el enlace" aria-label="Enlace de YouTube">
+      <button id="ytBajar" type="button">Descargar</button>
+    </div>
+    <button id="actualizar" type="button" hidden>↻ Buscar canciones enviadas</button>
+    <button id="ytEnviar" type="button" hidden>Abrir «Enviar al iPhone»</button>
+    <div id="ytConfig" hidden>
+      <input id="ytServidor" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://tu-pc.xxxx.ts.net" aria-label="Dirección de tu PC">
+      <button id="ytGuardar" type="button">Guardar dirección</button>
+    </div>
+    <button id="ytReintentar" type="button" hidden>Volver a comprobar</button>
+    <button id="ytCambiar" class="enlace" type="button">Dirección de mi PC</button>
+  </section>
   <section class="tarjeta">
     <h2>Tema de colores</h2>
     <div class="temas" id="temas"></div>
@@ -352,22 +369,6 @@
 
 <dialog id="listasMenu"><h2 id="listasTitulo"></h2><div id="listasOpciones"></div></dialog>
 
-
-<dialog id="yt">
-  <h2>Descargar de YouTube</h2>
-  <p id="ytEstado" role="status"></p>
-  <div id="ytPedir">
-    <input id="ytEnlace" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega el enlace" aria-label="Enlace de YouTube">
-    <button id="ytBajar" type="button">Descargar</button>
-  </div>
-  <div id="ytConfig" hidden>
-    <input id="ytServidor" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://tu-pc.xxxx.ts.net" aria-label="Dirección de tu PC">
-    <button id="ytGuardar" type="button">Guardar dirección</button>
-  </div>
-  <button id="ytReintentar" type="button" hidden>Volver a comprobar</button>
-  <button id="ytCambiar" class="enlace" type="button">Dirección de mi PC</button>
-  <button id="ytCerrar" class="enlace" type="button">Cerrar</button>
-</dialog>
 <div id="nota" role="status"></div>
 
 <footer class="reproductor">
@@ -1129,6 +1130,10 @@ function irSeccion(nueva) {
   const lista_ = listas.some(l => l.id === listaActual) ? listaActual : listas[0]?.id ?? 'ninguna';
   irA(nueva === 'favoritos' ? 'fav' : nueva === 'listas' ? (enCuadricula ? 'cuadricula' : lista_) : nueva === 'ajustes' ? 'ajustes' : null);
   scrollTo(0, 0);
+  if (nueva === 'ajustes') {
+    if (!descargando) comprobarPC();
+    mirarBandeja();
+  }
   if (paso && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     (nueva === 'ajustes' ? $('ajustes') : vista === 'cuadricula' ? $('rejilla') : lista).animate([{ translate: Math.sign(paso) * 60 + 'px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, easing: 'ease-out' });
   }
@@ -1162,8 +1167,6 @@ function pintar() {
   document.querySelector('.acciones').hidden = !enLista;
   $('renombrar').hidden = $('portadaLista').hidden = $('borrarLista').hidden = !enLista;
   $('importar').hidden = vista !== null;
-  $('abrirYT').hidden = vista !== null || !!seleccion;
-  $('actualizar').hidden = !enIPhone || !servidorYT || vista !== null || !!seleccion;
   pintarTraer();
   $('elegirDeBiblioteca').hidden = !enLista;
   $('elegirDeBiblioteca').textContent = eligiendo ? '✓ Listo' : '＋ Elegir canciones';
@@ -1487,7 +1490,9 @@ let trayendo = false;
 
 function pintarTraer() {
   const n = esperando.length;
-  $('traer').hidden = !n || vista !== null || !!seleccion;
+  $('traer').hidden = !n;
+  $('actualizar').hidden = !enIPhone || !servidorYT;
+  $('secciones').querySelector('[data-s=ajustes]').classList.toggle('pendiente', n > 0);
   $('traer').disabled = trayendo;
   $('traer').textContent = trayendo ? 'Trayendo… No cierres la app.' : n === 1 ? '📥 Traer 1 canción del PC' : `📥 Traer ${n} canciones del PC`;
 }
@@ -1548,7 +1553,8 @@ async function comprobarPC() {
   pcListo = false;
   $('ytReintentar').hidden = true;
   $('ytConfig').hidden = !!servidorYT;
-  $('ytPedir').hidden = !servidorYT;
+  $('ytPedir').hidden = !servidorYT || !enIPhone;
+  $('ytEnviar').hidden = enIPhone;
   if (!servidorYT) return estadoYT('Primero escribe la dirección de tu PC.');
   estadoYT('Comprobando tu PC…');
   let mensaje = SIN_PC;
@@ -1591,16 +1597,11 @@ async function descargarYT() {
   }
   descargando = false;
   estadoYT(mensaje, tipo);
-  if (!$('yt').open) avisarNota(mensaje);
+  if (vista !== 'ajustes') avisarNota(mensaje);
 }
 
-$('abrirYT').onclick = () => {
-  if (!enIPhone) return window.open('enviar.html', '_blank'); // en el PC hay una pantalla aparte
-  $('yt').showModal();
-  if (!descargando) comprobarPC();
-};
-$('ytCerrar').onclick = () => $('yt').close();
 $('ytReintentar').onclick = comprobarPC;
+$('ytEnviar').onclick = () => window.open('enviar.html', '_blank');
 $('ytBajar').onclick = descargarYT;
 $('ytCambiar').onclick = () => {
   $('ytServidor').value = servidorYT;
