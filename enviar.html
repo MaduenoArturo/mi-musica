@@ -21,12 +21,19 @@
   .estado { margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; background: #fbf8ff14; font-size: 14px; overflow-wrap: anywhere; }
   .bien { background: #3ddc8426; color: #8ff0b8; }
   .mal { background: #ff5c7a26; color: #ffb0be; }
-  ul { list-style: none; padding: 0; display: grid; gap: 6px; }
+  /* Cuadro con su propio desplazamiento, para no bajar por toda la página */
+  ul { position: relative; list-style: none; margin: 0; padding: 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start;
+       max-height: 45vh; overflow-y: auto; border: 1px solid #fbf8ff1f; border-radius: 16px; counter-reset: cancion; }
+  ul:empty { display: none; }
+  li { counter-increment: cancion; }
+  li span:first-child::before { content: counter(cancion) ". "; color: #a898e0; }
   li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-radius: 14px; background: #4a4e6966; font-size: 14px; }
   li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li span:last-child { flex: none; color: #c6bbee; }
   li button { flex: none; padding: 2px 10px; border-radius: 10px; }
   li.revisar { align-items: center; }
+  li.mal { box-shadow: inset 0 0 0 1px #ff5c7a; }
+  li.mal span:last-child { color: #ffb0be; font-weight: 600; }
   .pie { color: #c6bbee; font-size: 14px; }
   a { color: #c9a4ff; }
 </style>
@@ -204,6 +211,7 @@ async function mandar(videos, lista) {
     if (parar) { filas[i].estado.textContent = 'Cancelada'; continue; }
     filas[i].estado.textContent = 'Descargando…';
     document.title = `⬇ ${i + 1} de ${videos.length} · Descargando`;
+    $('canciones').scrollTop = filas[i].li.offsetTop - 60; // el cuadro sigue a la que va descargando
     mostrar('resumen', `Enviando ${i + 1} de ${videos.length}. Deja esta pestaña abierta.`);
     try {
       const { nombre } = await pedir('/enviar', { url: v.url, lista });
@@ -212,6 +220,7 @@ async function mandar(videos, lista) {
       bien++;
     } catch (e) {
       filas[i].estado.textContent = '✕ Falló';
+      filas[i].li.classList.add('mal');
       filas[i].li.title = motivo(e);
     }
   }
@@ -231,7 +240,9 @@ async function enviar(todaLaLista) {
     porEnviar = null;
     const bien = await mandar(videos, lista);
     document.title = `${bien === videos.length ? '✓' : '⚠'} ${bien} de ${videos.length} listas`;
-    if (bien) [mensaje, tipo] = [`✓ ${bien} de ${videos.length} listas para tu iPhone. En el iPhone, ve a Ajustes y toca «Traer».`, 'bien'];
+    const fallaron = $('canciones').querySelectorAll('li.mal').length;
+    if (bien && fallaron) mensaje = `${bien} de ${videos.length} listas. ${fallaron === 1 ? 'Falló 1, está en rojo' : `Fallaron ${fallaron}, están en rojo`}.`;
+    else if (bien) [mensaje, tipo] = [`✓ ${bien} de ${videos.length} listas para tu iPhone. En el iPhone, ve a Ajustes y toca «Traer».`, 'bien'];
     else mensaje = '✕ No se envió ninguna. Pasa el ratón sobre una para ver el motivo.';
     if (bien === videos.length) $('enlace').value = '';
   } catch (e) {
