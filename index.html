@@ -167,8 +167,9 @@
   .asa + .cancion { padding-left: 2px; }
   @property --tinte { syntax: '<color>'; inherits: true; initial-value: #6d5aa8; }
   .reproductor { transition: --tinte .7s; }
-  .reproductor.grande { background: radial-gradient(130% 65% at 50% 18%, var(--tinte), transparent 72%),
-      linear-gradient(180deg, color-mix(in srgb, var(--tinte) 65%, var(--noche)), var(--noche) 82%); }
+  .reproductor.grande { background: radial-gradient(140% 75% at 50% 25%, var(--tinte), transparent 80%),
+      linear-gradient(180deg, var(--tinte), color-mix(in srgb, var(--tinte) 70%, var(--noche)) 60%, color-mix(in srgb, var(--tinte) 35%, var(--noche))); }
+  .reproductor.grande { --rosa: var(--crema); --suave: #fbf8ffcc; --malva: #fbf8ff99; }
   .busqueda { display: flex; align-items: center; gap: 8px; }
   .busqueda #buscar { flex: 1; min-width: 0; }
   #ordenar { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: #4a4e6966; border: 1px solid #fbf8ff1f; color: var(--malva); }
@@ -178,14 +179,13 @@
   #ordenMenu button.activa { background: linear-gradient(135deg, #c9a4ff, #ff9ed2); color: var(--noche); }
   #ordenMenu button:focus { outline: none; }
   .portada { position: relative; overflow: hidden; }
-  .barras { display: none; position: absolute; inset: 0; justify-content: center; align-items: flex-end; gap: 3px; padding-bottom: 14px; background: #22223b80; }
-  .barras i { width: 4px; height: 20px; border-radius: 2px; background: #fff; transform-origin: bottom; transform: scaleY(.35);
+  .barras { display: none; position: absolute; inset: 0; justify-content: center; align-items: flex-end; gap: 3px; padding-bottom: 5px; background: linear-gradient(transparent 40%, #22223b73); }
+  .barras i { width: 4px; height: 13px; border-radius: 2px; background: #fff; box-shadow: 0 0 4px #0008; transform-origin: bottom; transform: scaleY(.35);
     animation: barra .9s ease-in-out infinite alternate; animation-play-state: paused; }
   .barras i:nth-child(2) { animation-duration: .6s; animation-delay: -.3s; }
   .barras i:nth-child(3) { animation-duration: .75s; animation-delay: -.5s; }
   body.tocando .barras i { animation-play-state: running; }
   li.actual .barras { display: flex; }
-  li.actual .portada { font-size: 0; }
   @keyframes barra { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
   @media (prefers-reduced-motion: reduce) { .barras i { animation: none; } }
 </style>
