@@ -256,6 +256,7 @@
   #ytEstado { margin: 0; padding: 12px 14px; border-radius: 16px; background: #fbf8ff14; font-size: 14px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
   #ytEstado.bien { background: #3ddc8426; color: #8ff0b8; }
   #ytEstado.mal { background: #ff5c7a26; color: #ffb0be; }
+  #traer { display: block; width: 100%; margin: 0 0 12px; padding: 13px; border-radius: 16px; border: 1px dashed var(--rosa); color: var(--rosa); }
 </style>
 </head>
 <body>
@@ -269,6 +270,7 @@
   <button id="verComo" type="button" class="cuadrado" hidden></button>
 </header>
 <nav id="vista" aria-label="Biblioteca y listas"></nav>
+<button id="traer" type="button" hidden></button>
 
 <div class="acciones">
   <button id="elegirDeBiblioteca" class="principal">Elegir canciones</button>
@@ -1160,6 +1162,7 @@ function pintar() {
   $('renombrar').hidden = $('portadaLista').hidden = $('borrarLista').hidden = !enLista;
   $('importar').hidden = vista !== null;
   $('abrirYT').hidden = vista !== null || !!seleccion;
+  pintarTraer();
   $('elegirDeBiblioteca').hidden = !enLista;
   $('elegirDeBiblioteca').textContent = eligiendo ? '✓ Listo' : '＋ Elegir canciones';
 
@@ -1475,6 +1478,57 @@ function estadoYT(mensaje, tipo = '') {
   $('ytBajar').disabled = !pcListo || descargando;
 }
 
+// Bandeja: en el PC se mandan canciones; en el iPhone se traen.
+const enIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let esperando = []; // nombres que el PC tiene guardados para este teléfono
+let trayendo = false;
+$('ytBajar').textContent = enIPhone ? 'Descargar' : 'Enviar al iPhone';
+
+function pintarTraer() {
+  const n = esperando.length;
+  $('traer').hidden = !n || vista !== null || !!seleccion;
+  $('traer').disabled = trayendo;
+  $('traer').textContent = trayendo ? 'Trayendo… No cierres la app.' : n === 1 ? '📥 Traer 1 canción del PC' : `📥 Traer ${n} canciones del PC`;
+}
+
+async function mirarBandeja() {
+  if (!enIPhone || !servidorYT || trayendo) return;
+  try {
+    const r = await fetch(servidorYT + '/bandeja', { signal: AbortSignal.timeout(8000) });
+    if (r.ok) esperando = (await r.json()).canciones;
+  } catch {
+    esperando = []; // PC apagado: no se muestra nada
+  }
+  pintarTraer();
+}
+
+async function traer() {
+  trayendo = true;
+  pintarTraer();
+  let traidas = 0;
+  const total = esperando.length;
+  for (const nombre of [...esperando]) {
+    try {
+      const r = await fetch(servidorYT + '/bandeja/archivo?n=' + encodeURIComponent(nombre), { signal: AbortSignal.timeout(120000) });
+      if (!r.ok) continue;
+      const archivo = new File([await r.blob()], nombre, { type: 'audio/mpeg' });
+      await anadir([archivo]);
+      // Solo se borra del PC si de verdad quedó guardada aquí.
+      const sinExtension = nombre.replace(/\.[^.]+$/, '');
+      if (!canciones.some(c => (c.original ?? c.nombre) === sinExtension)) continue;
+      traidas++;
+      await fetch(servidorYT + '/bandeja/recibida', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre }) });
+    } catch (e) {
+      console.warn('No se pudo traer:', e?.name);
+    }
+  }
+  trayendo = false;
+  avisarNota(traidas === total ? '✓ Canciones guardadas' : `Se guardaron ${traidas} de ${total}`);
+  await mirarBandeja();
+}
+$('traer').onclick = traer;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) mirarBandeja(); });
+
 const SIN_PC = 'No me puedo conectar con tu PC. Revisa que esté encendido, con el servidor abierto y con Tailscale activado en el PC y en este teléfono.';
 
 async function comprobarPC() {
@@ -1502,14 +1556,22 @@ async function descargarYT() {
   const url = $('ytEnlace').value.trim();
   if (!url) return estadoYT('Pega primero un enlace.', 'mal');
   descargando = true;
-  estadoYT('Descargando en tu PC… No cierres la app.');
+  estadoYT(enIPhone ? 'Descargando en tu PC… No cierres la app.' : 'Descargando para tu iPhone…');
   let mensaje, tipo = 'mal';
   try {
-    const r = await fetch(servidorYT + '/descargar', {
+    const r = await fetch(servidorYT + (enIPhone ? '/descargar' : '/enviar'), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url }), signal: AbortSignal.timeout(300000),
     });
     if (!r.ok) throw new Error((await r.json()).error);
+    if (!enIPhone) {
+      const enviada = (await r.json()).nombre.replace(/\.[^.]+$/, '');
+      descargando = false;
+      $('ytEnlace').value = '';
+      estadoYT(`✓ Lista para tu iPhone: ${enviada}. Abre Nocta allí y toca «Traer».`, 'bien');
+      if (!$('yt').open) avisarNota('✓ Lista para tu iPhone');
+      return;
+    }
     const nombre = decodeURIComponent(r.headers.get('X-Nombre') || 'cancion.mp3');
     const archivo = new File([await r.blob()], nombre, { type: 'audio/mpeg' });
     const antes = canciones.length;
@@ -1546,6 +1608,7 @@ $('ytGuardar').onclick = () => {
   servidorYT = direccion;
   localStorage.setItem('servidorYT', direccion);
   comprobarPC();
+  mirarBandeja();
 };
 
 // Pantalla grande: es el mismo reproductor, ocupando todo.
@@ -1848,6 +1911,7 @@ audio.addEventListener('playing', () => { if (aviso.textContent.startsWith('No s
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Sin modo sin conexión:', e.name));
 navigator.storage?.persist?.();
 
+mirarBandeja();
 recargar().catch(() => { aviso.textContent = 'Este navegador no deja guardar canciones (¿pestaña privada?).'; });
 </script>
 </body>
