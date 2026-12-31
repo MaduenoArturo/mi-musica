@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nocta">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,7 +13,11 @@
 <style>
   :root { --noche: #22223b; --pizarra: #4a4e69; --malva: #a898e0; --rosa: #c9a4ff; --crema: #fbf8ff; --suave: #c6bbee;
           --rebote: cubic-bezier(.2, .9, .3, 1.2); }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  input[type=text], input[type=search] { -webkit-user-select: text; user-select: text; }
+  img { -webkit-user-drag: none; }
+  html { overscroll-behavior: none; }
   [hidden] { display: none !important; }
   html { background: var(--noche); }
   body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 600px; min-height: 100vh; color: var(--crema);
@@ -112,6 +116,7 @@
   .cabecera h1 { margin: 0; }
   .cabecera .principal { margin: 0; flex: none; padding: 11px 14px; font-size: 15px; }
   #menuTitulo { text-align: center; }
+  #menu button:focus { outline: none; }
   #menu button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 16px; background: #fbf8ff14; }
   #menu #menuQuitar { color: #ff9ed2; }
   #menu .cancelar { background: none; color: var(--suave); }
@@ -156,9 +161,10 @@
   #cerrarCola { padding: 8px 14px; color: var(--rosa); outline: none; }
   #colaAhora { margin: 6px 8px 12px; color: var(--suave); font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #colaLista { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
-  #colaLista li.moviendo { position: relative; z-index: 2; background: #4a4e69; box-shadow: 0 10px 24px #0008; }
+  li.moviendo { position: relative; z-index: 2; background: #4a4e69; box-shadow: 0 10px 24px #0008; }
   .asa { flex: none; width: 44px; height: 50px; color: var(--malva); font-size: 20px; touch-action: none; cursor: grab; }
   .asa:active { transform: none; }
+  .asa + .cancion { padding-left: 2px; }
 </style>
 </head>
 <body>
@@ -193,6 +199,7 @@
 
 <dialog id="menu">
   <h2 id="menuTitulo"></h2>
+  <button id="menuDespues" type="button">Reproducir a continuación</button>
   <button id="menuFavorito" type="button"></button>
   <button id="menuRenombrar" type="button">Renombrar</button>
   <button id="menuQuitar" type="button"></button>
@@ -260,6 +267,7 @@ let aleatorio = localStorage.getItem('aleatorio') === 'si';
 let repetir = localStorage.getItem('repetir') || 'todo'; // 'todo' (la lista), 'una' o 'no'
 let orden = [];       // la cola: ids en el orden en que van a sonar (vacía = hay que armarla)
 let quitadas = new Set(); // las que se sacaron de la cola a mano
+let agregadas = new Set(); // las que se metieron a mano, aunque no sean de esa lista
 
 if (navigator.audioSession) navigator.audioSession.type = 'playback';
 
@@ -426,7 +434,10 @@ function anunciar(cancion) {
 // --- Reproductor ---
 function cancionesDe(idLista) {
   if (idLista === null) return canciones;
-  if (idLista === 'fav') return canciones.filter(c => c.favorita);
+  if (idLista === 'fav') {
+    const puesto = c => datos.get(c.id)?.puesto ?? 1e9; // las nuevas van al final
+    return canciones.filter(c => c.favorita).sort((a, b) => puesto(a) - puesto(b));
+  }
   const l = listas.find(x => x.id === idLista);
   return l ? l.ids.map(id => canciones.find(c => c.id === id)).filter(Boolean) : [];
 }
@@ -475,9 +486,10 @@ function cargar(cancion, reproducir) {
 function cola() {
   let normal = cancionesDe(origen);
   if (!normal.length) { origen = null; normal = canciones; }
-  const ids = normal.map(c => c.id);
   const nueva = !orden.length;
-  if (nueva) quitadas.clear();
+  if (nueva) { quitadas.clear(); agregadas.clear(); }
+  const ids = normal.map(c => c.id);
+  for (const id of agregadas) if (!ids.includes(id) && canciones.some(c => c.id === id)) ids.push(id);
   orden = orden.filter(id => ids.includes(id));
   for (const id of ids) {
     if (orden.includes(id) || quitadas.has(id)) continue;
@@ -485,7 +497,16 @@ function cola() {
   }
   // Al mezclar de cero, la que suena va primero para que detrás queden todas las demás.
   if (nueva && aleatorio && orden.includes(actualId)) orden = [actualId, ...orden.filter(id => id !== actualId)];
-  return orden.map(id => normal.find(c => c.id === id));
+  return orden.map(id => canciones.find(c => c.id === id));
+}
+
+// Pone una canción justo después de la que suena.
+function reproducirDespues(cancion) {
+  cola();
+  agregadas.add(cancion.id);
+  quitadas.delete(cancion.id);
+  orden = orden.filter(id => id !== cancion.id);
+  orden.splice(orden.indexOf(actualId) + 1, 0, cancion.id);
 }
 
 // Lo que falta por sonar. Con «repetir lista», después del final vuelven las del principio.
@@ -531,29 +552,31 @@ function filaCola(cancion) {
   });
   x.setAttribute('aria-label', 'Quitar de la cola ' + cancion.nombre);
   li.append(asa, tocarEsta, x);
-  arrastrable(li, asa);
+  arrastrable(li, asa, $('colaLista'), ids => { acomodar(ids); pintarCola(); });
   return li;
 }
 
 // Arrastrar desde ≡ para cambiar de posición: las demás filas se hacen a un lado.
-function arrastrable(li, asa) {
+function arrastrable(li, asa, caja, alSoltar) {
   asa.addEventListener('pointerdown', e => {
     if (!e.isPrimary || moviendo) return;
     e.preventDefault();
-    const caja = $('colaLista');
+    const enPagina = caja === lista; // la lista principal se desplaza con la página
+    const rueda = enPagina ? document.scrollingElement : caja;
     const filas = [...caja.children];
     const desde = filas.indexOf(li);
     const paso = filas.length > 1 ? filas[1].offsetTop - filas[0].offsetTop : li.offsetHeight;
-    const inicio = e.clientY + caja.scrollTop;
+    const inicio = e.clientY + rueda.scrollTop;
     let hasta = desde;
     moviendo = true;
     li.classList.add('moviendo');
     asa.setPointerCapture(e.pointerId);
     const mover_ = ev => {
-      const borde = caja.getBoundingClientRect();
-      if (ev.clientY < borde.top + 40) caja.scrollTop -= 12;
-      if (ev.clientY > borde.bottom - 40) caja.scrollTop += 12;
-      const dy = Math.max(-desde * paso, Math.min((filas.length - 1 - desde) * paso, ev.clientY + caja.scrollTop - inicio));
+      const arriba = enPagina ? 0 : caja.getBoundingClientRect().top;
+      const abajo = enPagina ? document.querySelector('.reproductor').getBoundingClientRect().top : caja.getBoundingClientRect().bottom;
+      if (ev.clientY < arriba + 50) rueda.scrollTop -= 12;
+      if (ev.clientY > abajo - 50) rueda.scrollTop += 12;
+      const dy = Math.max(-desde * paso, Math.min((filas.length - 1 - desde) * paso, ev.clientY + rueda.scrollTop - inicio));
       hasta = desde + Math.round(dy / paso);
       li.style.transform = `translateY(${dy}px)`;
       filas.forEach((f, i) => {
@@ -568,17 +591,30 @@ function arrastrable(li, asa) {
       asa.removeEventListener('pointerup', fin);
       asa.removeEventListener('pointercancel', fin);
       moviendo = false;
-      if (ev.type === 'pointerup' && hasta !== desde) {
-        const ids = filas.map(f => Number(f.dataset.id));
-        ids.splice(hasta, 0, ...ids.splice(desde, 1));
-        acomodar(ids);
-      }
-      pintarCola();
+      const ids = filas.map(f => Number(f.dataset.id));
+      if (ev.type === 'pointerup') ids.splice(hasta, 0, ...ids.splice(desde, 1));
+      alSoltar(ids);
     };
     asa.addEventListener('pointermove', mover_);
     asa.addEventListener('pointerup', fin);
     asa.addEventListener('pointercancel', fin);
   });
+}
+
+// Guarda el orden nuevo de una lista o de los favoritos.
+async function ordenarVista(ids) {
+  if (ids.join() === cancionesDe(vista).map(c => c.id).join()) return pintar();
+  let guardando;
+  if (vista === 'fav') {
+    guardando = ids.map((id, puesto) => guardarDatos(canciones.find(c => c.id === id), { puesto }));
+  } else {
+    const l = listas.find(x => x.id === vista);
+    l.ids = ids;
+    guardando = [guardarLista(l)];
+  }
+  if (origen === vista && !aleatorio) orden = []; // la cola sigue el orden nuevo
+  pintar();
+  await Promise.all(guardando);
 }
 
 // Siguiente (+1) o anterior (-1) dentro de lo que está sonando.
@@ -709,6 +745,12 @@ function fila(cancion) {
   const mas = boton('⋯', 'quitar', () => abrirMenu(cancion));
   mas.setAttribute('aria-label', 'Opciones de ' + cancion.nombre);
   li.append(tocarEsta, mas);
+  if ((vista === 'fav' || typeof vista === 'number') && !$('buscar').value.trim()) {
+    const asa = boton('≡', 'asa', null);
+    asa.setAttribute('aria-label', 'Mover ' + cancion.nombre);
+    li.prepend(asa);
+    arrastrable(li, asa, lista, ordenarVista);
+  }
   deslizable(li, cancion);
   return li;
 }
@@ -717,10 +759,25 @@ function fila(cancion) {
 function deslizable(li, cancion) {
   li.dataset.quitar = typeof vista === 'number' ? 'Sacar' : 'Quitar';
   let toque = null, arrastrada = false;
+  let espera = null;
+  const soltarEspera = () => clearTimeout(espera);
   li.addEventListener('pointerdown', e => {
     arrastrada = false;
-    if (e.isPrimary) toque = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0 };
+    soltarEspera();
+    if (!e.isPrimary || e.target.closest('.asa, .quitar')) return;
+    toque = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0 };
+    espera = setTimeout(() => {
+      toque = null;
+      arrastrada = true; // al levantar el dedo no debe reproducirla
+      esperarDedo();
+      abrirMenu(cancion);
+    }, 500);
   });
+  li.addEventListener('pointermove', e => {
+    if (toque && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) > 10) soltarEspera();
+  });
+  li.addEventListener('pointerup', soltarEspera);
+  li.addEventListener('pointercancel', soltarEspera);
   li.addEventListener('pointermove', e => {
     if (e.pointerId !== toque?.id) return;
     const dx = e.clientX - toque.x;
@@ -747,6 +804,21 @@ function deslizable(li, cancion) {
   // Al soltar después de deslizar no debe contar como toque.
   li.addEventListener('click', e => { if (arrastrada) { e.stopPropagation(); e.preventDefault(); arrastrada = false; } }, true);
 }
+
+// Tras abrir las opciones manteniendo presionado, levantar el dedo no debe tocar ningún botón.
+let menuBloqueado = false;
+function esperarDedo() {
+  menuBloqueado = true;
+  const libre = () => {
+    removeEventListener('pointerup', libre);
+    removeEventListener('pointercancel', libre);
+    setTimeout(() => { menuBloqueado = false; }, 100);
+  };
+  addEventListener('pointerup', libre);
+  addEventListener('pointercancel', libre);
+}
+$('menu').addEventListener('click', e => { if (menuBloqueado) { e.stopPropagation(); e.preventDefault(); } }, true);
+addEventListener('contextmenu', e => { if (!e.target.closest('input[type=text], input[type=search]')) e.preventDefault(); });
 
 function irA(id) {
   $('buscar').value = '';
@@ -783,6 +855,7 @@ function pintarVistas() {
 }
 
 function pintar() {
+  if (moviendo) return;
   pintarSecciones();
   pintarVistas();
   const enLista = typeof vista === 'number';
@@ -813,7 +886,7 @@ function pintarCorazon() {
 
 async function alternarFavorita(cancion) {
   cancion.favorita = !cancion.favorita;
-  await guardarDatos(cancion, { favorita: cancion.favorita });
+  await guardarDatos(cancion, { favorita: cancion.favorita, puesto: undefined });
   pintarCorazon();
   pintar();
 }
@@ -855,6 +928,8 @@ async function anadir(archivos) {
 // Menú de cada canción. Los botones actúan al tocarlos, para que el iPhone abra el teclado.
 function abrirMenu(cancion) {
   $('menuTitulo').textContent = cancion.nombre;
+  $('menuDespues').hidden = actualId === null || cancion.id === actualId;
+  $('menuDespues').onclick = () => { $('menu').close(); reproducirDespues(cancion); };
   $('menuFavorito').textContent = cancion.favorita ? '♥ Quitar de favoritos' : '♡ Añadir a favoritos';
   $('menuFavorito').onclick = () => { $('menu').close(); alternarFavorita(cancion); };
   $('menuQuitar').hidden = vista === 'fav';
