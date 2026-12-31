@@ -5,86 +5,87 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nocta">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Nocta</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-180.png">
-<meta name="theme-color" content="#22223b">
+<meta name="theme-color" content="#faf6f8">
 <style>
-  :root { --noche: #22223b; --pizarra: #4a4e69; --malva: #9a8c98; --rosa: #c9ada7; --crema: #f2e9e4; --suave: #b3a7b2;
+  :root { --fondo: #faf6f8; --texto: #22223b; --suave: #6e6888; --tenue: #9a93b0; --lavanda: #7c4dff; --rosa: #f0568c;
           --rebote: cubic-bezier(.2, .9, .3, 1.2); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
-  html { background: var(--noche); }
-  body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 600px; min-height: 100vh; color: var(--crema);
-         background: radial-gradient(120% 320px at 85% 0, #9a8c9855, transparent), radial-gradient(100% 380px at 0 0, #4a4e69aa, transparent);
+  html { background: var(--fondo); }
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 600px; min-height: 100vh; color: var(--texto);
+         background: radial-gradient(120% 340px at 90% 0, #ff9ec455, transparent), radial-gradient(110% 420px at 0 0, #a98bff66, transparent);
          background-repeat: no-repeat;
          padding: calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 220px); }
   h1 { display: flex; align-items: center; gap: 12px; font-size: 32px; letter-spacing: -1px; margin: 0 0 20px; }
   h1 img { width: 40px; height: 40px; border-radius: 12px; }
-  button, .principal { font: inherit; font-weight: 600; border: 0; color: var(--crema); background: none; cursor: pointer;
+  button, .principal { font: inherit; font-weight: 600; border: 0; color: var(--texto); background: none; cursor: pointer;
                        transition: transform .15s, opacity .15s, background-color .25s; }
   button:active, .principal:active { transform: scale(.93); opacity: .8; }
 
   #vista { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px 4px; }
-  #vista button { flex: none; padding: 9px 18px; border-radius: 99px; background: #4a4e6966; border: 1px solid #f2e9e414; font-size: 15px; }
-  #vista button.activa { background: var(--crema); color: var(--noche); }
-  #vista button.nueva { background: none; border: 1px dashed #c9ada788; color: var(--rosa); }
+  #vista button { flex: none; padding: 9px 18px; border-radius: 99px; background: #fff; border: 1px solid #22223b12; font-size: 15px; }
+  #vista button.activa { background: var(--texto); color: #fff; }
+  #vista button.nueva { background: none; border: 1px dashed #7c4dff88; color: var(--lavanda); }
 
   .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 18px 0 12px; }
   .principal { display: inline-block; padding: 12px 18px; border-radius: 16px; font-size: 16px; margin-right: auto;
-               background: var(--rosa); color: var(--noche); box-shadow: 0 8px 20px #c9ada733; }
+               background: linear-gradient(135deg, var(--lavanda), var(--rosa)); color: #fff; box-shadow: 0 8px 20px #b052e655; }
   .enlace { padding: 10px 6px; font-size: 14px; color: var(--suave); }
 
   #aviso { text-align: center; color: var(--suave); margin: 32px 0; }
   #aviso:empty { display: none; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   li { display: flex; align-items: center; border-radius: 18px; border: 1px solid transparent; transition: background-color .3s; }
-  li.actual { background: #4a4e6988; border-color: #c9ada740; }
+  li.actual { background: #fff; box-shadow: 0 6px 18px #7c4dff22; }
   .cancion { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 8px; text-align: left; font-size: 16px; }
   .cancion:active { transform: scale(.98); }
   .portada { flex: none; width: 50px; height: 50px; border-radius: 14px; display: grid; place-items: center; font-size: 20px;
-             color: var(--crema); background: linear-gradient(135deg, var(--a), var(--b)); background-size: cover; background-position: center; }
+             color: #fff; background: linear-gradient(135deg, var(--a), var(--b)); background-size: cover; background-position: center; }
   .nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  li.actual .nombre { color: var(--rosa); }
-  .quitar { flex: none; width: 44px; height: 44px; color: var(--malva); font-size: 15px; }
+  li.actual .nombre { color: var(--lavanda); }
+  .quitar { flex: none; width: 44px; height: 44px; color: var(--tenue); font-size: 15px; }
   li label.cancion { cursor: pointer; }
-  li input { margin-left: auto; flex: none; width: 24px; height: 24px; accent-color: var(--rosa); }
+  li input { margin-left: auto; flex: none; width: 24px; height: 24px; accent-color: var(--lavanda); }
 
   .reproductor { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px); max-width: 580px;
-                 margin: 0 auto; padding: 14px 18px 10px; border-radius: 28px; background: #3a3c57e6; border: 1px solid #f2e9e41f;
-                 -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 12px 40px #0008; }
+                 margin: 0 auto; padding: 14px 18px 10px; border-radius: 28px; background: #ffffffe8; border: 1px solid #22223b10;
+                 -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 12px 40px #4b2a8a33; }
   .sonando-ahora { display: flex; align-items: center; gap: 12px; cursor: pointer; }
   #caratula { flex: none; width: 48px; height: 48px; border-radius: 14px; object-fit: cover; }
   #titulo { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #cerrar, #deLista { display: none; }
   #progreso { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 6px 0 0; background: none; --avance: 0%; }
-  #progreso::-webkit-slider-runnable-track { height: 5px; border-radius: 9px; background: linear-gradient(90deg, var(--rosa) var(--avance), #f2e9e428 var(--avance)); }
-  #progreso::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4.5px; border-radius: 50%; background: var(--crema); }
+  #progreso::-webkit-slider-runnable-track { height: 5px; border-radius: 9px; background: linear-gradient(90deg, var(--lavanda) var(--avance), #22223b1c var(--avance)); }
+  #progreso::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4.5px; border-radius: 50%; background: var(--lavanda); }
   .tiempos { display: flex; justify-content: space-between; font-size: 12px; color: var(--suave); font-variant-numeric: tabular-nums; }
   .controles { display: flex; justify-content: space-between; align-items: center; }
   .controles button { width: 52px; height: 52px; display: grid; place-items: center; padding: 0; }
   .controles svg { width: 28px; height: 28px; fill: currentColor; }
-  .controles .modo { color: var(--malva); position: relative; }
+  .controles .modo { color: var(--tenue); position: relative; }
   .controles .modo svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .controles .modo.activo { color: var(--rosa); }
+  .controles .modo.activo { color: var(--lavanda); }
   #repetir.una::after { content: '1'; position: absolute; top: 6px; right: 8px; font-size: 12px; font-weight: 700; }
-  #play { width: 62px; height: 62px; border-radius: 50%; background: var(--crema); color: var(--noche); box-shadow: 0 8px 24px #f2e9e433; }
+  #play { width: 62px; height: 62px; border-radius: 50%; background: linear-gradient(135deg, var(--lavanda), var(--rosa)); color: #fff; box-shadow: 0 8px 24px #b052e666; }
   #play .pausa, #play.sonando .tocar { display: none; }
   #play.sonando .pausa { display: block; }
 
   body.ampliado { overflow: hidden; }
   .reproductor.grande { top: 0; bottom: 0; left: 0; right: 0; max-width: 600px; border: 0; border-radius: 0; overflow-y: auto;
     display: flex; flex-direction: column; justify-content: center; gap: 4px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
-    background: radial-gradient(110% 60% at 50% 20%, #9a8c9866, transparent), linear-gradient(180deg, var(--pizarra), var(--noche) 70%);
+    background: radial-gradient(110% 55% at 80% 10%, #ff9ec466, transparent), linear-gradient(180deg, #ded2ff, var(--fondo) 72%);
+    overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
     padding: calc(env(safe-area-inset-top) + 56px) 30px calc(env(safe-area-inset-bottom) + 24px); }
   .grande #cerrar { display: grid; place-items: center; position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 14px; width: 48px; height: 48px; }
   .grande .sonando-ahora { flex-direction: column; gap: 6px; cursor: default; margin-bottom: 18px; }
-  .grande #caratula { width: min(100%, 360px, 45vh); height: auto; aspect-ratio: 1; border-radius: 32px; box-shadow: 0 24px 60px #0009;
+  .grande #caratula { width: min(100%, 360px, 45vh); height: auto; aspect-ratio: 1; border-radius: 32px; box-shadow: 0 24px 50px #4b2a8a40;
     margin-bottom: 26px; transition: transform .5s var(--rebote); transform: scale(.88); }
   .grande.tocando #caratula { transform: scale(1); }
   .grande #titulo { flex: none; width: 100%; text-align: center; font-size: 23px; letter-spacing: -.3px; white-space: normal; overflow-wrap: anywhere; }
-  .grande #deLista { display: block; color: var(--rosa); }
+  .grande #deLista { display: block; color: var(--lavanda); font-weight: 600; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -253,7 +254,7 @@ async function leerPortadas() {
 }
 
 // Colores de las canciones sin portada: tonos de la paleta, siempre los mismos para cada canción.
-const paleta = [['#c9ada7', '#9a8c98'], ['#9a8c98', '#4a4e69'], ['#d8b4a6', '#6d6875'], ['#b5838d', '#4a4e69'], ['#a5a1c2', '#5c5f85'], ['#e0bfb8', '#b5838d']];
+const paleta = [['#b197fc', '#7c4dff'], ['#ff9ec4', '#f0568c'], ['#8ec5ff', '#5b6ef5'], ['#ffb99a', '#ff6b81'], ['#d8a4ff', '#f062c0'], ['#6fe0cf', '#4a90f0']];
 const tonos = id => paleta[id % paleta.length];
 
 // La misma imagen en grande, para el reproductor y la pantalla bloqueada.
@@ -269,7 +270,7 @@ function portadaPropia(id) {
     degradado.addColorStop(1, b);
     g.fillStyle = degradado;
     g.fillRect(0, 0, 512, 512);
-    g.fillStyle = '#f2e9e4';
+    g.fillStyle = '#fff';
     g.font = '200px -apple-system, system-ui, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -302,12 +303,27 @@ function cancionesDe(idLista) {
 }
 
 let direccion = 1;
+// Se llama antes de poner la canción nueva, para copiar la portada que se va.
 function animarCambio() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  for (const id of ['caratula', 'titulo']) {
-    $(id).animate([{ opacity: 0, translate: direccion * 48 + 'px 0' }, { opacity: 1, translate: '0 0' }],
-      { duration: 380, easing: 'cubic-bezier(.2, .8, .2, 1)' });
-  }
+  if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return () => {};
+  const grande = document.querySelector('.reproductor').classList.contains('grande');
+  const img = $('caratula');
+  const distancia = grande ? innerWidth : 90;
+  const opciones = { duration: 450, easing: 'cubic-bezier(.25, .8, .25, 1)' };
+  const caja = img.getBoundingClientRect();
+  const copia = img.cloneNode();
+  copia.removeAttribute('id');
+  Object.assign(copia.style, { position: 'fixed', left: caja.left + 'px', top: caja.top + 'px', width: caja.width + 'px',
+    height: caja.height + 'px', borderRadius: getComputedStyle(img).borderRadius, objectFit: 'cover', zIndex: 10, pointerEvents: 'none' });
+  document.body.append(copia);
+  setTimeout(() => copia.remove(), opciones.duration);
+  const sale = -direccion * distancia, entra = direccion * distancia;
+  return () => {
+    copia.animate([{ translate: '0 0', opacity: 1 }, { translate: sale + 'px 0', opacity: grande ? 1 : 0 }], { ...opciones, fill: 'forwards' });
+    for (const id of ['caratula', 'titulo']) {
+      $(id).animate([{ translate: entra + 'px 0', opacity: grande ? 1 : 0 }, { translate: '0 0', opacity: 1 }], opciones);
+    }
+  };
 }
 
 function cargar(cancion, reproducir) {
@@ -318,8 +334,9 @@ function cargar(cancion, reproducir) {
   audio.src = urlActual;
   pintarProgreso();
   marcar();
+  const deslizar = cambia ? animarCambio() : null;
   anunciar(cancion);
-  if (cambia) animarCambio();
+  deslizar?.();
   if (reproducir) tocar();
 }
 
@@ -552,7 +569,7 @@ $('archivos').addEventListener('change', async e => {
 
 // Pantalla grande: es el mismo reproductor, ocupando todo.
 let cierre = null; // animación de cierre en marcha
-function ampliar(si) {
+function ampliar(si, desde = 0) {
   const panel = document.querySelector('.reproductor');
   if (si === panel.classList.contains('grande') && !cierre) return;
   cierre?.cancel();
@@ -568,12 +585,38 @@ function ampliar(si) {
     poner(true);
     panel.animate([abajo, arriba], opciones);
   } else {
-    cierre = panel.animate([arriba, abajo], { ...opciones, fill: 'forwards' });
+    cierre = panel.animate([{ ...arriba, transform: `translateY(${desde}px)` }, abajo], { ...opciones, fill: 'forwards' });
     cierre.onfinish = () => { poner(false); cierre.cancel(); cierre = null; };
   }
 }
 $('abrir').onclick = () => { if (actualId !== null) ampliar(true); };
 $('cerrar').onclick = () => ampliar(false);
+
+// El panel sigue al dedo; si se baja lo suficiente (o rápido) se cierra, y si no, vuelve.
+let arrastre = null;
+const panel = document.querySelector('.reproductor');
+panel.addEventListener('pointerdown', e => {
+  if (!panel.classList.contains('grande') || !e.isPrimary || e.target.closest('button, input')) return;
+  arrastre = { id: e.pointerId, y: e.clientY, t: e.timeStamp, bajado: 0 };
+  panel.setPointerCapture(e.pointerId);
+});
+panel.addEventListener('pointermove', e => {
+  if (e.pointerId !== arrastre?.id) return;
+  arrastre.bajado = Math.max(0, e.clientY - arrastre.y);
+  panel.style.transform = `translateY(${arrastre.bajado}px)`;
+});
+function soltar(e) {
+  if (e.pointerId !== arrastre?.id) return;
+  const { bajado, t } = arrastre;
+  arrastre = null;
+  panel.style.transform = '';
+  const rapido = bajado > 70 && bajado / (e.timeStamp - t) > .5;
+  if (e.type === 'pointerup' && (bajado > 130 || rapido)) ampliar(false, bajado);
+  else if (bajado) panel.animate([{ transform: `translateY(${bajado}px)` }, { transform: 'translateY(0)' }], { duration: 250, easing: 'ease-out' });
+}
+panel.addEventListener('pointerup', soltar);
+panel.addEventListener('pointercancel', soltar);
+$('caratula').draggable = false;
 
 $('anterior').onclick = () => mover(-1);
 $('siguiente').onclick = () => mover(1);
