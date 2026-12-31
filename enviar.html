@@ -25,6 +25,8 @@
   li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; border-radius: 14px; background: #4a4e6966; font-size: 14px; }
   li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   li span:last-child { flex: none; color: #c6bbee; }
+  li button { flex: none; padding: 2px 10px; border-radius: 10px; }
+  li.revisar { align-items: center; }
   .pie { color: #c6bbee; font-size: 14px; }
   a { color: #c9a4ff; }
 </style>
@@ -58,7 +60,9 @@
 const $ = id => document.getElementById(id);
 const enEstePC = ['localhost', '127.0.0.1'].includes(location.hostname);
 let servidor = localStorage.getItem('servidorYT') || (enEstePC ? 'http://127.0.0.1:8765' : '');
-let listo = false, enviando = false, parar = false;
+let listo = false, enviando = false, parar = false, leyendo = false;
+let porEnviar = null; // canciones de la playlist que se están revisando
+let avisoMaximo = '';
 
 function mostrar(id, mensaje, tipo = '') {
   $(id).textContent = mensaje;
@@ -99,7 +103,10 @@ function pintarBotones() {
   $('enviar').hidden = !p.video;
   $('enviar').textContent = p.lista ? 'Solo esta canción' : 'Enviar';
   $('enviarLista').hidden = !p.lista;
-  $('enviar').disabled = $('enviarLista').disabled = !listo || enviando || !texto;
+  const ocupado = !listo || enviando || leyendo;
+  $('enviar').disabled = ocupado || !texto;
+  $('enviarLista').disabled = ocupado || !texto || porEnviar?.length === 0;
+  $('enviarLista').textContent = !porEnviar ? 'Ver canciones de la playlist' : porEnviar.length === 1 ? 'Enviar 1 canción' : `Enviar ${porEnviar.length} canciones`;
   $('detener').hidden = !enviando;
 }
 
@@ -133,6 +140,49 @@ async function comprobar() {
     mostrar('conexion', '✕ No me puedo conectar. Abre iniciar-descargas.bat y revisa que Tailscale esté conectado.', 'mal');
     $('bandeja').textContent = '';
   }
+  pintarBotones();
+}
+
+// Muestra la playlist para quitar lo que no se quiera antes de descargar nada.
+function pintarRevision() {
+  $('canciones').replaceChildren(...porEnviar.map(v => {
+    const li = Object.assign(document.createElement('li'), { className: 'revisar' });
+    const quitar = Object.assign(document.createElement('button'), { type: 'button', textContent: '✕' });
+    quitar.setAttribute('aria-label', 'No enviar ' + v.titulo);
+    quitar.onclick = () => {
+      porEnviar = porEnviar.filter(x => x !== v);
+      pintarRevision();
+    };
+    li.append(Object.assign(document.createElement('span'), { textContent: v.titulo }), quitar);
+    return li;
+  }));
+  mostrar('resumen', porEnviar.length ? `Quita con ✕ las que no quieras y toca «Enviar».${avisoMaximo}` : 'Quitaste todas. Vuelve a pegar el enlace para empezar de nuevo.');
+  pintarBotones();
+}
+
+function olvidarRevision() {
+  porEnviar = null;
+  $('canciones').replaceChildren();
+  $('resumen').hidden = true;
+}
+
+async function verCanciones() {
+  const url = $('enlace').value.trim();
+  olvidarRevision();
+  leyendo = true;
+  pintarBotones();
+  mostrar('resumen', 'Leyendo la playlist…');
+  try {
+    const respuesta = await pedir('/lista', { url });
+    if ($('enlace').value.trim() === url) { // no cambió el enlace mientras se leía
+      porEnviar = respuesta.videos;
+      avisoMaximo = porEnviar.length === respuesta.maximo ? ` Solo se muestran las primeras ${respuesta.maximo}.` : '';
+      pintarRevision();
+    }
+  } catch (e) {
+    mostrar('resumen', '✕ ' + motivo(e), 'mal');
+  }
+  leyendo = false;
   pintarBotones();
 }
 
@@ -173,16 +223,10 @@ async function enviar(todaLaLista) {
   pintarBotones();
   let mensaje, tipo = 'mal';
   try {
-    let videos = [{ url, titulo: url }], aviso = '';
-    if (todaLaLista) {
-      $('canciones').replaceChildren();
-      mostrar('resumen', 'Leyendo la playlist…');
-      const respuesta = await pedir('/lista', { url });
-      videos = respuesta.videos;
-      if (videos.length === respuesta.maximo) aviso = ` (solo las primeras ${respuesta.maximo})`;
-    }
+    const videos = todaLaLista ? porEnviar : [{ url, titulo: url }];
+    porEnviar = null;
     const bien = await mandar(videos, lista);
-    if (bien) [mensaje, tipo] = [`✓ ${bien} de ${videos.length} listas para tu iPhone${aviso}. En el iPhone, ve a Ajustes y toca «Traer».`, 'bien'];
+    if (bien) [mensaje, tipo] = [`✓ ${bien} de ${videos.length} listas para tu iPhone. En el iPhone, ve a Ajustes y toca «Traer».`, 'bien'];
     else mensaje = '✕ No se envió ninguna. Pasa el ratón sobre una para ver el motivo.';
     if (bien === videos.length) $('enlace').value = '';
   } catch (e) {
@@ -193,9 +237,9 @@ async function enviar(todaLaLista) {
   comprobar();
 }
 
-$('enlace').oninput = pintarBotones;
+$('enlace').oninput = () => { if (!enviando) olvidarRevision(); pintarBotones(); };
 $('enviar').onclick = () => enviar(false);
-$('enviarLista').onclick = () => enviar(true);
+$('enviarLista').onclick = () => porEnviar ? enviar(true) : verCanciones();
 $('detener').onclick = () => { parar = true; mostrar('resumen', 'Se detiene al terminar la canción actual.'); };
 $('cambiar').onclick = e => {
   e.preventDefault();
