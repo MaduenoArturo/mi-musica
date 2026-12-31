@@ -111,6 +111,15 @@
   .cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 20px; }
   .cabecera h1 { margin: 0; }
   .cabecera .principal { margin: 0; flex: none; padding: 11px 14px; font-size: 15px; }
+  #menuTitulo { text-align: center; }
+  #menu button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 16px; background: #fbf8ff14; }
+  #menu #menuQuitar { color: #ff9ed2; }
+  #menu .cancelar { background: none; color: var(--suave); }
+  ul { overflow: hidden; }
+  li[data-quitar] { position: relative; touch-action: pan-y; }
+  li[data-quitar]::before { content: attr(data-quitar); position: absolute; top: 0; bottom: 0; right: calc(100% + 6px); width: 100%;
+    display: flex; align-items: center; justify-content: flex-end; padding-right: 18px; border-radius: 18px; font-weight: 600;
+    color: var(--noche); background: #ff9ed2; }
 </style>
 </head>
 <body>
@@ -135,12 +144,19 @@
 <dialog id="dialogo">
   <form method="dialog">
     <h2 id="pregunta"></h2>
-    <input id="texto" type="text" maxlength="40" autocomplete="off" placeholder="Nombre de la lista">
+    <input id="texto" type="text" maxlength="120" autocomplete="off" placeholder="Nombre">
     <div class="botones">
       <button id="aceptar" value="si"></button>
       <button value="no" formnovalidate>Cancelar</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="menu">
+  <h2 id="menuTitulo"></h2>
+  <button id="menuRenombrar" type="button">Renombrar</button>
+  <button id="menuQuitar" type="button"></button>
+  <button class="cancelar" type="button">Cancelar</button>
 </dialog>
 
 <footer class="reproductor">
@@ -511,10 +527,46 @@ function fila(cancion) {
   }
   const tocarEsta = boton('', 'cancion', () => { origen = vista; orden = []; direccion = 1; cargar(cancion, true); });
   tocarEsta.append(...portadaYNombre(cancion));
-  const x = boton('✕', 'quitar', () => quitar(cancion));
-  x.setAttribute('aria-label', 'Quitar ' + cancion.nombre);
-  li.append(tocarEsta, x);
+  const mas = boton('⋯', 'quitar', () => abrirMenu(cancion));
+  mas.setAttribute('aria-label', 'Opciones de ' + cancion.nombre);
+  li.append(tocarEsta, mas);
+  deslizable(li, cancion);
   return li;
+}
+
+// Deslizar una canción a la derecha para quitarla (siempre pregunta antes).
+function deslizable(li, cancion) {
+  li.dataset.quitar = vista === null ? 'Quitar' : 'Sacar';
+  let toque = null, arrastrada = false;
+  li.addEventListener('pointerdown', e => {
+    arrastrada = false;
+    if (e.isPrimary) toque = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0 };
+  });
+  li.addEventListener('pointermove', e => {
+    if (e.pointerId !== toque?.id) return;
+    const dx = e.clientX - toque.x;
+    if (!arrastrada) {
+      if (dx < 12 || dx < Math.abs(e.clientY - toque.y) * 1.5) return; // todavía es un toque o desplazamiento
+      arrastrada = true;
+      li.setPointerCapture(e.pointerId);
+    }
+    toque.dx = Math.max(0, dx);
+    li.style.transform = `translateX(${toque.dx}px)`;
+  });
+  const soltar = async e => {
+    if (e.pointerId !== toque?.id) return;
+    const dx = toque.dx;
+    toque = null;
+    if (!arrastrada) return;
+    const lejos = e.type === 'pointerup' && dx > li.offsetWidth * .35;
+    li.style.transform = '';
+    li.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], { duration: 250, easing: 'ease-out' });
+    if (lejos) await quitar(cancion, true);
+  };
+  li.addEventListener('pointerup', soltar);
+  li.addEventListener('pointercancel', soltar);
+  // Al soltar después de deslizar no debe contar como toque.
+  li.addEventListener('click', e => { if (arrastrada) { e.stopPropagation(); e.preventDefault(); arrastrada = false; } }, true);
 }
 
 function irA(id) {
@@ -566,7 +618,7 @@ async function anadir(archivos) {
   for (const f of archivos) {
     const nombre = f.name.replace(/\.[^.]+$/, '');
     // Si ya está (mismo nombre y tamaño), no se guarda dos veces.
-    if (canciones.some(c => c.nombre === nombre && c.archivo.size === f.size)) continue;
+    if (canciones.some(c => (c.original ?? c.nombre) === nombre && c.archivo.size === f.size)) continue;
     try {
       await enAlmacen('canciones', 'readwrite', a => a.add({ nombre, archivo: f }));
     } catch (e) {
@@ -578,10 +630,34 @@ async function anadir(archivos) {
   if (fallos) aviso.textContent = `No se pudieron guardar ${fallos} canciones. Puede que falte espacio.`;
 }
 
+// Menú de cada canción. Los botones actúan al tocarlos, para que el iPhone abra el teclado.
+function abrirMenu(cancion) {
+  $('menuTitulo').textContent = cancion.nombre;
+  $('menuQuitar').textContent = vista === null ? 'Quitar de la biblioteca' : 'Sacar de la lista';
+  $('menuRenombrar').onclick = () => { $('menu').close(); renombrarCancion(cancion); };
+  $('menuQuitar').onclick = () => { $('menu').close(); quitar(cancion); };
+  $('menu').showModal();
+}
+$('menu').onclick = e => { // tocar fuera o en Cancelar lo cierra
+  if (e.target === $('menu') && (e.offsetX < 0 || e.offsetY < 0 || e.offsetX > e.target.clientWidth || e.offsetY > e.target.clientHeight)) $('menu').close();
+  if (e.target.classList.contains('cancelar')) $('menu').close();
+};
+
+async function renombrarCancion(cancion) {
+  const nombre = await preguntar('Renombrar canción', 'Guardar', cancion.nombre);
+  if (!nombre) return;
+  cancion.original ??= cancion.nombre; // para no duplicarla si se vuelve a importar el mismo archivo
+  cancion.nombre = nombre;
+  await enAlmacen('canciones', 'readwrite', a => a.put(cancion));
+  if (cancion.id === actualId) anunciar(cancion);
+  pintar();
+}
+
 // En una lista solo se saca de la lista; en la biblioteca se borra del todo.
-async function quitar(cancion) {
+async function quitar(cancion, confirmar) {
   if (vista !== null) {
     const l = listas.find(x => x.id === vista);
+    if (confirmar && !await preguntar(`¿Sacar "${cancion.nombre}" de la lista "${l.nombre}"?`, 'Sacar')) return;
     l.ids = l.ids.filter(id => id !== cancion.id);
     await guardarLista(l);
     return pintar();
