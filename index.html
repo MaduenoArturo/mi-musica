@@ -136,6 +136,14 @@
   #corazon.activa svg { fill: currentColor; }
   .marca { flex: none; color: #ff7ec0; }
   #menu #menuFavorito { color: var(--rosa); }
+  #secciones { border-radius: 28px; }
+  #indicador { border-radius: 23px; }
+  #secciones button { display: flex; justify-content: center; padding: 11px 0; }
+  #secciones svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #secciones button.activa[data-s=favoritos] svg { fill: currentColor; }
+  .reproductor { bottom: calc(env(safe-area-inset-bottom) + 80px); }
+  .reproductor.grande { bottom: 0; }
+  body { padding-bottom: calc(env(safe-area-inset-bottom) + 300px); }
 </style>
 </head>
 <body>
@@ -201,9 +209,9 @@
 
 <nav id="secciones" aria-label="Secciones">
   <span id="indicador"></span>
-  <button type="button" data-s="favoritos">♥ Favoritos</button>
-  <button type="button" data-s="biblioteca">Biblioteca</button>
-  <button type="button" data-s="listas">Listas</button>
+  <button type="button" data-s="favoritos" aria-label="Favoritos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 3 12 3 8.8 3 6.2 5 4.2 7.5 4.2c1.9 0 3.5 1.1 4.5 2.8 1-1.7 2.6-2.8 4.5-2.8C19 4.2 21 6.2 21 8.8c0 3.2-2 6.7-9 11.7z"/></svg></button>
+  <button type="button" data-s="biblioteca" aria-label="Biblioteca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg></button>
+  <button type="button" data-s="listas" aria-label="Listas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
 </nav>
 
 <script>
@@ -936,6 +944,7 @@ function ponerControles() {
 }
 ponerControles();
 audio.addEventListener('playing', ponerControles);
+audio.addEventListener('playing', () => { if (aviso.textContent.startsWith('No se pudo reproducir')) aviso.textContent = ''; });
 
 // Instalación: guardar la app para usarla sin internet y pedir que no se borren las canciones.
 // Solo funciona con https (la versión publicada) o en localhost.
