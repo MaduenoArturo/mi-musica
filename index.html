@@ -245,6 +245,17 @@
     padding: 11px 18px; border-radius: 99px; background: var(--crema); color: var(--noche); font-size: 14px; font-weight: 600;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 10px 30px #0008; pointer-events: none; opacity: 0; transition: opacity .25s; }
   #nota.visible { opacity: 1; }
+  #yt h2 { text-align: center; }
+  #yt input { width: 100%; margin-top: 10px; padding: 13px 16px; border-radius: 16px; border: 1px solid #fbf8ff1f; background: var(--noche);
+    font: inherit; font-size: 16px; color: var(--crema); }
+  #yt button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 16px; background: #fbf8ff14; }
+  #yt #ytBajar { background: linear-gradient(135deg, var(--rosa), var(--fuerte)); color: var(--noche); }
+  #yt button:disabled { opacity: .4; }
+  #yt button:focus { outline: none; }
+  #yt .enlace { background: none; color: var(--suave); }
+  #ytEstado { margin: 0; padding: 12px 14px; border-radius: 16px; background: #fbf8ff14; font-size: 14px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+  #ytEstado.bien { background: #3ddc8426; color: #8ff0b8; }
+  #ytEstado.mal { background: #ff5c7a26; color: #ffb0be; }
 </style>
 </head>
 <body>
@@ -254,6 +265,7 @@
   <label id="importar" class="principal">＋ Añadir canciones
     <input id="archivos" type="file" accept=".mp3,.m4a,.wav,.aac,.flac" multiple hidden>
   </label>
+  <button id="abrirYT" type="button" class="cuadrado" aria-label="Descargar de YouTube"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
   <button id="verComo" type="button" class="cuadrado" hidden></button>
 </header>
 <nav id="vista" aria-label="Biblioteca y listas"></nav>
@@ -337,6 +349,22 @@
 
 <dialog id="listasMenu"><h2 id="listasTitulo"></h2><div id="listasOpciones"></div></dialog>
 
+
+<dialog id="yt">
+  <h2>Descargar de YouTube</h2>
+  <p id="ytEstado" role="status"></p>
+  <div id="ytPedir">
+    <input id="ytEnlace" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega el enlace" aria-label="Enlace de YouTube">
+    <button id="ytBajar" type="button">Descargar</button>
+  </div>
+  <div id="ytConfig" hidden>
+    <input id="ytServidor" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://tu-pc.xxxx.ts.net" aria-label="Dirección de tu PC">
+    <button id="ytGuardar" type="button">Guardar dirección</button>
+  </div>
+  <button id="ytReintentar" type="button" hidden>Volver a comprobar</button>
+  <button id="ytCambiar" class="enlace" type="button">Dirección de mi PC</button>
+  <button id="ytCerrar" class="enlace" type="button">Cerrar</button>
+</dialog>
 <div id="nota" role="status"></div>
 
 <footer class="reproductor">
@@ -1131,6 +1159,7 @@ function pintar() {
   document.querySelector('.acciones').hidden = !enLista;
   $('renombrar').hidden = $('portadaLista').hidden = $('borrarLista').hidden = !enLista;
   $('importar').hidden = vista !== null;
+  $('abrirYT').hidden = vista !== null || !!seleccion;
   $('elegirDeBiblioteca').hidden = !enLista;
   $('elegirDeBiblioteca').textContent = eligiendo ? '✓ Listo' : '＋ Elegir canciones';
 
@@ -1434,6 +1463,90 @@ $('archivos').addEventListener('change', async e => {
   await anadir([...e.target.files]);
   e.target.value = '';
 });
+
+// --- Descargar de YouTube: lo hace el PC (servidor_descargas.py) y la app guarda el MP3 ---
+const enEstePC = ['localhost', '127.0.0.1'].includes(location.hostname);
+let servidorYT = localStorage.getItem('servidorYT') || (enEstePC ? 'http://127.0.0.1:8765' : '');
+let pcListo = false, descargando = false, revision = 0;
+
+function estadoYT(mensaje, tipo = '') {
+  $('ytEstado').textContent = mensaje;
+  $('ytEstado').className = tipo;
+  $('ytBajar').disabled = !pcListo || descargando;
+}
+
+const SIN_PC = 'No me puedo conectar con tu PC. Revisa que esté encendido, con el servidor abierto y con Tailscale activado en el PC y en este teléfono.';
+
+async function comprobarPC() {
+  const esta = ++revision; // solo cuenta la comprobación más reciente
+  pcListo = false;
+  $('ytReintentar').hidden = true;
+  $('ytConfig').hidden = !!servidorYT;
+  $('ytPedir').hidden = !servidorYT;
+  if (!servidorYT) return estadoYT('Primero escribe la dirección de tu PC.');
+  estadoYT('Comprobando tu PC…');
+  let mensaje = SIN_PC;
+  try {
+    const r = await fetch(servidorYT + '/estado', { signal: AbortSignal.timeout(8000) });
+    if (r.ok) pcListo = (await r.json()).ok === true;
+    else mensaje = (await r.json()).error || mensaje;
+  } catch (e) {
+    if (!navigator.onLine) mensaje = 'No tienes internet en este momento.';
+  }
+  if (esta !== revision || descargando) return;
+  $('ytReintentar').hidden = pcListo;
+  estadoYT(pcListo ? '✓ Todo correcto: tu PC está listo.' : '✕ ' + mensaje, pcListo ? 'bien' : 'mal');
+}
+
+async function descargarYT() {
+  const url = $('ytEnlace').value.trim();
+  if (!url) return estadoYT('Pega primero un enlace.', 'mal');
+  descargando = true;
+  estadoYT('Descargando en tu PC… No cierres la app.');
+  let mensaje, tipo = 'mal';
+  try {
+    const r = await fetch(servidorYT + '/descargar', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }), signal: AbortSignal.timeout(300000),
+    });
+    if (!r.ok) throw new Error((await r.json()).error);
+    const nombre = decodeURIComponent(r.headers.get('X-Nombre') || 'cancion.mp3');
+    const archivo = new File([await r.blob()], nombre, { type: 'audio/mpeg' });
+    const antes = canciones.length;
+    await anadir([archivo]);
+    const sinExtension = nombre.replace(/\.[^.]+$/, '');
+    if (canciones.length > antes) [mensaje, tipo] = ['✓ Guardada: ' + sinExtension, 'bien'];
+    else if (canciones.some(c => (c.original ?? c.nombre) === sinExtension)) [mensaje, tipo] = ['Esa canción ya estaba en tu biblioteca.', 'bien'];
+    else mensaje = '✕ Se descargó, pero no se pudo guardar. Puede que falte espacio.';
+    if (tipo === 'bien') $('ytEnlace').value = '';
+  } catch (e) {
+    // TypeError o tiempo agotado: la conexión se cortó. Lo demás es un mensaje del PC.
+    mensaje = '✕ ' + (e.name === 'Error' && e.message ? e.message : 'Se cortó la conexión con tu PC. Revisa que siga encendido y vuelve a intentarlo.');
+  }
+  descargando = false;
+  estadoYT(mensaje, tipo);
+  if (!$('yt').open) avisarNota(mensaje);
+}
+
+$('abrirYT').onclick = () => {
+  $('yt').showModal();
+  if (!descargando) comprobarPC();
+};
+$('ytCerrar').onclick = () => $('yt').close();
+$('ytReintentar').onclick = comprobarPC;
+$('ytBajar').onclick = descargarYT;
+$('ytCambiar').onclick = () => {
+  $('ytServidor').value = servidorYT;
+  $('ytConfig').hidden = !$('ytConfig').hidden;
+};
+$('ytGuardar').onclick = () => {
+  if (descargando) return;
+  let direccion = $('ytServidor').value.trim().replace(/\/+$/, '');
+  if (direccion && !/^https?:\/\//i.test(direccion)) direccion = 'https://' + direccion;
+  servidorYT = direccion;
+  localStorage.setItem('servidorYT', direccion);
+  comprobarPC();
+};
 
 // Pantalla grande: es el mismo reproductor, ocupando todo.
 let cierre = null; // animación de cierre en marcha
