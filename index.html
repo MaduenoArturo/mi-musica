@@ -12,6 +12,7 @@
 <meta name="theme-color" content="#22223b">
 <style>
   :root { --noche: #22223b; --pizarra: #4a4e69; --malva: #a898e0; --rosa: #c9a4ff; --crema: #fbf8ff; --suave: #c6bbee;
+          --fuerte: #ff9ed2; --panel: #3a3c57; --dialogo: #34325a; --halo: #9d7bff;
           --rebote: cubic-bezier(.2, .9, .3, 1.2); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -21,7 +22,7 @@
   [hidden] { display: none !important; }
   html { background: var(--noche); }
   body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 600px; min-height: 100vh; color: var(--crema);
-         background: radial-gradient(120% 320px at 85% 0, #9d7bff55, transparent), radial-gradient(100% 380px at 0 0, #4a4e69aa, transparent);
+         background: radial-gradient(120% 320px at 85% 0, color-mix(in srgb, var(--halo) 33%, transparent), transparent), radial-gradient(100% 380px at 0 0, color-mix(in srgb, var(--pizarra) 67%, transparent), transparent);
          background-repeat: no-repeat;
          padding: calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 220px); }
   h1 { display: flex; align-items: center; gap: 12px; font-size: 32px; letter-spacing: -1px; margin: 0 0 20px; }
@@ -31,20 +32,20 @@
   button:active, .principal:active { transform: scale(.93); opacity: .8; }
 
   #vista { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px 4px; }
-  #vista button { flex: none; padding: 9px 18px; border-radius: 99px; background: #4a4e6966; border: 1px solid #fbf8ff14; font-size: 15px; }
+  #vista button { flex: none; padding: 9px 18px; border-radius: 99px; background: color-mix(in srgb, var(--pizarra) 40%, transparent); border: 1px solid #fbf8ff14; font-size: 15px; }
   #vista button.activa { background: var(--crema); color: var(--noche); }
-  #vista button.nueva { background: none; border: 1px dashed #c9a4ff88; color: var(--rosa); }
+  #vista button.nueva { background: none; border: 1px dashed color-mix(in srgb, var(--rosa) 53%, transparent); color: var(--rosa); }
 
   .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 18px 0 12px; }
   .principal { display: inline-block; padding: 12px 18px; border-radius: 16px; font-size: 16px; margin-right: auto;
-               background: linear-gradient(135deg, #c9a4ff, #ff9ed2); color: var(--noche); box-shadow: 0 8px 20px #c9a4ff33; }
+               background: linear-gradient(135deg, var(--rosa), var(--fuerte)); color: var(--noche); box-shadow: 0 8px 20px color-mix(in srgb, var(--rosa) 20%, transparent); }
   .enlace { padding: 10px 6px; font-size: 14px; color: var(--suave); }
 
   #aviso { text-align: center; color: var(--suave); margin: 32px 0; }
   #aviso:empty { display: none; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   li { display: flex; align-items: center; border-radius: 18px; border: 1px solid transparent; transition: background-color .3s; }
-  li.actual { background: #4a4e6988; border-color: #c9a4ff40; }
+  li.actual { background: color-mix(in srgb, var(--pizarra) 53%, transparent); border-color: color-mix(in srgb, var(--rosa) 25%, transparent); }
   .cancion { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 8px; text-align: left; font-size: 16px; }
   .cancion:active { transform: scale(.98); }
   .portada { flex: none; width: 50px; height: 50px; border-radius: 14px; display: grid; place-items: center; font-size: 20px;
@@ -56,7 +57,7 @@
   li input { margin-left: auto; flex: none; width: 24px; height: 24px; accent-color: var(--rosa); }
 
   .reproductor { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px); max-width: 580px;
-                 margin: 0 auto; padding: 14px 18px 10px; border-radius: 28px; background: #3a3c57e6; border: 1px solid #fbf8ff1f;
+                 margin: 0 auto; padding: 14px 18px 10px; border-radius: 28px; background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid #fbf8ff1f;
                  -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 12px 40px #0008; }
   .sonando-ahora { display: flex; align-items: center; gap: 12px; cursor: pointer; }
   #caratula { flex: none; width: 48px; height: 48px; border-radius: 14px; object-fit: cover; }
@@ -80,7 +81,7 @@
   body.ampliado { overflow: hidden; }
   .reproductor.grande { top: 0; bottom: 0; left: 0; right: 0; max-width: 600px; border: 0; border-radius: 0; overflow-y: auto;
     display: flex; flex-direction: column; justify-content: center; gap: 4px; box-shadow: none; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-backdrop-filter: none; backdrop-filter: none;
-    background: radial-gradient(110% 60% at 50% 20%, #9d7bff66, transparent), linear-gradient(180deg, var(--pizarra), var(--noche) 70%);
+    background: radial-gradient(110% 60% at 50% 20%, color-mix(in srgb, var(--halo) 40%, transparent), transparent), linear-gradient(180deg, var(--pizarra), var(--noche) 70%);
     padding: calc(env(safe-area-inset-top) + 56px) 30px calc(env(safe-area-inset-bottom) + 24px); }
   .grande #cerrar { display: grid; place-items: center; position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 14px; width: 48px; height: 48px; }
   .grande .sonando-ahora { flex-direction: column; gap: 6px; cursor: default; margin-bottom: 18px; }
@@ -90,16 +91,16 @@
   .grande #titulo { flex: none; width: 100%; text-align: center; font-size: 23px; letter-spacing: -.3px; white-space: normal; overflow-wrap: anywhere; }
   .grande #deLista { display: block; color: var(--rosa); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-  #vista button.nueva { background: #c9a4ff26; border: 1px solid #c9a4ff55; color: var(--rosa); }
+  #vista button.nueva { background: color-mix(in srgb, var(--rosa) 15%, transparent); border: 1px solid color-mix(in srgb, var(--rosa) 33%, transparent); color: var(--rosa); }
 
   #buscar { width: 100%; margin: 12px 0; padding: 12px 16px 12px 44px; border-radius: 16px; border: 1px solid #fbf8ff1f;
             -webkit-appearance: none; appearance: none; font: inherit; font-size: 16px; color: var(--crema);
-            background: #4a4e6966 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a898e0' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") 16px center / 18px no-repeat; }
+            background: color-mix(in srgb, var(--pizarra) 40%, transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fbf8ff' stroke-opacity='.55' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E") 16px center / 18px no-repeat; }
   input::placeholder { color: var(--malva); }
   input:focus { outline: 2px solid var(--rosa); outline-offset: -1px; }
 
   dialog { width: min(340px, calc(100% - 40px)); margin: 18vh auto auto; padding: 22px; color: var(--crema);
-           border: 1px solid #fbf8ff1f; border-radius: 28px; background: #34325a; box-shadow: 0 24px 60px #0009; }
+           border: 1px solid #fbf8ff1f; border-radius: 28px; background: var(--dialogo); box-shadow: 0 24px 60px #0009; }
   dialog[open] { animation: aparecer .28s var(--rebote); }
   dialog::backdrop { background: #13132699; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   @keyframes aparecer { from { opacity: 0; transform: translateY(16px) scale(.94); } }
@@ -108,7 +109,7 @@
            font: inherit; font-size: 17px; color: var(--crema); }
   .botones { display: flex; flex-direction: row-reverse; gap: 10px; margin-top: 18px; }
   .botones button { flex: 1; padding: 13px; border-radius: 16px; background: #fbf8ff14; }
-  .botones #aceptar { background: linear-gradient(135deg, #c9a4ff, #ff9ed2); color: var(--noche); }
+  .botones #aceptar { background: linear-gradient(135deg, var(--rosa), var(--fuerte)); color: var(--noche); }
   @media (prefers-reduced-motion: reduce) { dialog[open] { animation: none; } }
   .controles .modo.activo::before { content: ''; position: absolute; bottom: 5px; left: 50%; width: 6px; height: 6px;
     margin-left: -3px; border-radius: 50%; background: currentColor; }
@@ -118,23 +119,23 @@
   #menuTitulo { text-align: center; }
   #menu button:focus { outline: none; }
   #menu button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 16px; background: #fbf8ff14; }
-  #menu #menuQuitar { color: #ff9ed2; }
+  #menu #menuQuitar { color: var(--fuerte); }
   #menu .cancelar { background: none; color: var(--suave); }
   ul { overflow: hidden; }
   li[data-quitar] { position: relative; touch-action: pan-y; }
   li[data-quitar]::before { content: attr(data-quitar); position: absolute; top: 0; bottom: 0; right: calc(100% + 6px); width: 100%;
     display: flex; align-items: center; justify-content: flex-end; padding-right: 18px; border-radius: 18px; font-weight: 600;
-    color: var(--noche); background: #ff9ed2; }
+    color: var(--noche); background: var(--fuerte); }
   body { padding-bottom: calc(env(safe-area-inset-bottom) + 290px); }
   .reproductor { bottom: calc(env(safe-area-inset-bottom) + 70px); }
   .reproductor.grande { z-index: 20; }
   #secciones { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 8px); max-width: 580px; margin: 0 auto;
-    display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px; border-radius: 99px; background: #3a3c57f2;
+    display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px; border-radius: 99px; background: color-mix(in srgb, var(--panel) 95%, transparent);
     border: 1px solid #fbf8ff1f; box-shadow: 0 8px 24px #0007; touch-action: none; user-select: none; -webkit-user-select: none; }
   #secciones button { position: relative; padding: 10px 0; font-size: 14px; color: var(--suave); }
   #secciones button.activa { color: var(--noche); }
   #indicador { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 3); border-radius: 99px;
-    background: linear-gradient(135deg, #c9a4ff, #ff9ed2); transition: transform .35s var(--rebote); }
+    background: linear-gradient(135deg, var(--rosa), var(--fuerte)); transition: transform .35s var(--rebote); }
   #corazon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--malva); }
   #corazon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
   #corazon.activa { color: #ff7ec0; }
@@ -161,7 +162,7 @@
   #cerrarCola { padding: 8px 14px; color: var(--rosa); outline: none; }
   #colaAhora { margin: 6px 8px 12px; color: var(--suave); font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #colaLista { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
-  li.moviendo { position: relative; z-index: 2; background: #4a4e69; box-shadow: 0 10px 24px #0008; }
+  li.moviendo { position: relative; z-index: 2; background: var(--pizarra); box-shadow: 0 10px 24px #0008; }
   .asa { flex: none; width: 44px; height: 50px; color: var(--malva); font-size: 20px; touch-action: none; cursor: grab; }
   .asa:active { transform: none; }
   .asa + .cancion { padding-left: 2px; }
@@ -172,11 +173,11 @@
   .reproductor.grande { --rosa: var(--crema); --suave: #fbf8ffcc; --malva: #fbf8ff99; }
   .busqueda { display: flex; align-items: center; gap: 8px; }
   .busqueda #buscar { flex: 1; min-width: 0; }
-  #ordenar { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: #4a4e6966; border: 1px solid #fbf8ff1f; color: var(--malva); }
+  #ordenar { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: color-mix(in srgb, var(--pizarra) 40%, transparent); border: 1px solid #fbf8ff1f; color: var(--malva); }
   #ordenar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   #ordenMenu h2 { text-align: center; }
   #ordenMenu button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 16px; background: #fbf8ff14; }
-  #ordenMenu button.activa { background: linear-gradient(135deg, #c9a4ff, #ff9ed2); color: var(--noche); }
+  #ordenMenu button.activa { background: linear-gradient(135deg, var(--rosa), var(--fuerte)); color: var(--noche); }
   #ordenMenu button:focus { outline: none; }
   .portada { position: relative; overflow: hidden; }
   .barras { display: none; position: absolute; inset: 0; justify-content: center; align-items: flex-end; gap: 3px; padding-bottom: 5px; background: linear-gradient(transparent 40%, #22223b73); }
@@ -189,8 +190,8 @@
   @keyframes barra { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
   @media (prefers-reduced-motion: reduce) { .barras i { animation: none; } }
   .ico { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .cuadrado { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: #4a4e6966; border: 1px solid #fbf8ff1f; color: var(--rosa); }
-  #borrarLista { color: #ff9ed2; }
+  .cuadrado { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: color-mix(in srgb, var(--pizarra) 40%, transparent); border: 1px solid #fbf8ff1f; color: var(--rosa); }
+  #borrarLista { color: var(--fuerte); }
   #secciones { left: 0; right: 0; width: 210px; padding: 4px; border-radius: 99px; }
   #indicador { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 99px; }
   #secciones button { padding: 7px 0; }
@@ -200,19 +201,44 @@
   body { padding-bottom: calc(env(safe-area-inset-bottom) + 280px); }
   .datos { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .artista { font-size: 13px; font-weight: 400; color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #seleccionar { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: #4a4e6966; border: 1px solid #fbf8ff1f; color: var(--malva); }
+  #seleccionar { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: color-mix(in srgb, var(--pizarra) 40%, transparent); border: 1px solid #fbf8ff1f; color: var(--malva); }
   body.seleccionando .reproductor, body.seleccionando #secciones { display: none; }
   #barraSel { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px); max-width: 580px; margin: 0 auto; padding: 12px;
-    border-radius: 26px; background: #34325af5; border: 1px solid #fbf8ff1f; box-shadow: 0 12px 40px #0009; }
+    border-radius: 26px; background: color-mix(in srgb, var(--dialogo) 96%, transparent); border: 1px solid #fbf8ff1f; box-shadow: 0 12px 40px #0009; }
   .selArriba { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 8px; font-weight: 600; }
   .selArriba button { padding: 6px; color: var(--rosa); }
   .selAcciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .selAcciones button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; border-radius: 16px; background: #fbf8ff14; font-size: 12px; }
   .selAcciones button:disabled { opacity: .4; }
-  #selQuitar { color: #ff9ed2; }
+  #selQuitar { color: var(--fuerte); }
   #listasMenu h2 { text-align: center; }
   #listasMenu button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 16px; background: #fbf8ff14; }
   #listasMenu button:focus { outline: none; }
+  #secciones { width: 260px; }
+  #indicador { width: calc((100% - 8px) / 4); }
+  #secciones { grid-template-columns: repeat(4, 1fr); }
+  #vista button img { width: 24px; height: 24px; margin: -4px 8px -4px -8px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
+  #vista button { line-height: 24px; }
+  #ajustes { display: grid; gap: 14px; }
+  .tarjeta { padding: 16px; border-radius: 22px; background: color-mix(in srgb, var(--pizarra) 40%, transparent); border: 1px solid #fbf8ff1f; }
+  .tarjeta h2 { margin: 0 0 12px; font-size: 17px; }
+  .tarjeta p { margin: 6px 0 0; font-size: 13px; color: var(--suave); }
+  .temas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .temas button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; font-size: 12px; font-weight: 500; }
+  .temas i { width: 44px; height: 44px; border-radius: 50%; border: 3px solid transparent; background: linear-gradient(135deg, var(--c1), var(--c2) 50%, var(--c3) 50%) border-box; }
+  .temas button.activa i { border-color: var(--crema); }
+  .fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .fila h2 { margin: 0; }
+  #eqActivo { -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 52px; height: 30px; margin: 0; border-radius: 99px; background: #fbf8ff28; transition: background-color .25s; }
+  #eqActivo::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--crema); transition: transform .25s; }
+  #eqActivo:checked { background: var(--rosa); }
+  #eqActivo:checked::after { transform: translateX(22px); }
+  .preajustes { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 6px; }
+  .preajustes button { padding: 7px 12px; border-radius: 99px; background: #fbf8ff14; font-size: 13px; }
+  .banda { display: grid; grid-template-columns: 56px 1fr 34px; align-items: center; gap: 8px; font-size: 13px; color: var(--suave); }
+  .banda input { width: 100%; height: 34px; accent-color: var(--rosa); }
+  .banda output { text-align: right; font-variant-numeric: tabular-nums; }
+  #eqControles.apagado { opacity: .4; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -228,6 +254,7 @@
 <div class="acciones">
   <button id="elegirDeBiblioteca" class="principal">Elegir canciones</button>
   <button id="renombrar" class="cuadrado" aria-label="Renombrar lista"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>
+  <button id="portadaLista" class="cuadrado" aria-label="Portada de la lista"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 10.5h.01M4 18l5-5 4 4 3-3 4 4"/></svg></button>
   <button id="borrarLista" class="cuadrado" aria-label="Borrar lista"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
 </div>
 <div class="busqueda">
@@ -237,6 +264,26 @@
 </div>
 <p id="aviso" role="status"></p>
 <ul id="lista"></ul>
+
+<div id="ajustes" hidden>
+  <section class="tarjeta">
+    <h2>Tema de colores</h2>
+    <div class="temas" id="temas"></div>
+  </section>
+  <section class="tarjeta">
+    <div class="fila"><h2>Ecualizador</h2><input id="eqActivo" type="checkbox" aria-label="Activar ecualizador"></div>
+    <p id="eqNota"></p>
+    <div id="eqControles">
+      <div class="preajustes" id="preajustes"></div>
+      <div id="bandas"></div>
+    </div>
+  </section>
+  <section class="tarjeta">
+    <h2>Espacio usado</h2>
+    <div id="espacio"></div>
+    <p id="espacioLibre"></p>
+  </section>
+</div>
 
 <dialog id="dialogo">
   <form method="dialog">
@@ -254,10 +301,14 @@
   <button id="menuDespues" type="button">Reproducir a continuación</button>
   <button id="menuFavorito" type="button"></button>
   <button id="menuRenombrar" type="button">Renombrar</button>
+  <button id="menuPortada" type="button">Cambiar portada</button>
+  <button id="menuSinPortada" type="button">Quitar mi portada</button>
   <button id="menuSeleccionar" type="button">Seleccionar varias</button>
   <button id="menuQuitar" type="button"></button>
   <button class="cancelar" type="button">Cancelar</button>
 </dialog>
+
+<input id="fotoPortada" type="file" accept="image/*" hidden>
 
 <dialog id="colaPanel">
   <div class="colaCabeza">
@@ -317,6 +368,7 @@
   <button type="button" data-s="favoritos" aria-label="Favoritos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 3 12 3 8.8 3 6.2 5 4.2 7.5 4.2c1.9 0 3.5 1.1 4.5 2.8 1-1.7 2.6-2.8 4.5-2.8C19 4.2 21 6.2 21 8.8c0 3.2-2 6.7-9 11.7z"/></svg></button>
   <button type="button" data-s="biblioteca" aria-label="Biblioteca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg></button>
   <button type="button" data-s="listas" aria-label="Listas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
+  <button type="button" data-s="ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"/></svg></button>
 </nav>
 
 <script>
@@ -384,6 +436,9 @@ async function guardarDatos(cancion, cambios) {
 
 // --- Portadas: la imagen que traen dentro muchos archivos MP3 y M4A ---
 const portadas = new Map(); // id de canción -> dirección de su imagen (o null si no trae)
+
+// La portada que puso el usuario manda sobre la que trae el archivo.
+const fotoDe = id => datos.get(id)?.portada || portadas.get(id);
 
 const bytes = async (blob, desde, hasta) => new Uint8Array(await blob.slice(desde, hasta).arrayBuffer());
 const numero = (b, i, n, base = 256) => { let v = 0; for (let k = 0; k < n; k++) v = v * base + b[i + k]; return v; };
@@ -543,7 +598,7 @@ async function tintar(foto, id) {
 
 // Lo que se ve en el reproductor y en la pantalla bloqueada.
 function anunciar(cancion) {
-  const foto = portadas.get(cancion.id) || portadaPropia(cancion.id);
+  const foto = fotoDe(cancion.id) || portadaPropia(cancion.id);
   $('titulo').textContent = cancion.nombre;
   $('caratula').src = foto;
   $('caratula').hidden = false;
@@ -774,6 +829,8 @@ function pintarModos() {
 }
 
 function tocar() {
+  if (eq.activo) encenderEq(); // tiene que ser a partir de un toque
+  contexto?.resume();
   audio.play().catch(e => console.warn('No se pudo reproducir:', e.name));
 }
 
@@ -836,7 +893,7 @@ function portadaYNombre(cancion) {
   const [a, b] = tonos(cancion.id);
   portada.style.setProperty('--a', a);
   portada.style.setProperty('--b', b);
-  const foto = portadas.get(cancion.id);
+  const foto = fotoDe(cancion.id);
   if (foto) portada.style.backgroundImage = `url("${foto}")`;
   else portada.textContent = '♪';
   const barras = document.createElement('span');
@@ -987,15 +1044,15 @@ function irA(id) {
   pintar();
 }
 
-const ORDEN = ['favoritos', 'biblioteca', 'listas'];
+const ORDEN = ['favoritos', 'biblioteca', 'listas', 'ajustes'];
 function irSeccion(nueva) {
   const paso = ORDEN.indexOf(nueva) - ORDEN.indexOf(seccion);
   seccion = nueva;
   const lista_ = listas.some(l => l.id === listaActual) ? listaActual : listas[0]?.id ?? 'ninguna';
-  irA(nueva === 'favoritos' ? 'fav' : nueva === 'listas' ? lista_ : null);
+  irA(nueva === 'favoritos' ? 'fav' : nueva === 'listas' ? lista_ : nueva === 'ajustes' ? 'ajustes' : null);
   scrollTo(0, 0);
   if (paso && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    lista.animate([{ translate: Math.sign(paso) * 60 + 'px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, easing: 'ease-out' });
+    (nueva === 'ajustes' ? $('ajustes') : lista).animate([{ translate: Math.sign(paso) * 60 + 'px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, easing: 'ease-out' });
   }
 }
 
@@ -1005,7 +1062,12 @@ function pintarSecciones() {
 }
 
 function pintarVistas() {
-  const chip = (texto, id) => boton(texto, vista === id ? 'activa' : '', () => irA(id));
+  const chip = (texto, id) => {
+    const b = boton(texto, vista === id ? 'activa' : '', () => irA(id));
+    const foto = listas.find(l => l.id === id)?.portada;
+    if (foto) b.prepend(Object.assign(new Image(), { src: foto, alt: '' }));
+    return b;
+  };
   $('vista').hidden = seccion !== 'listas';
   $('vista').replaceChildren(
     ...listas.map(l => chip(l.nombre + ' · ' + cancionesDe(l.id).length, l.id)),
@@ -1019,7 +1081,7 @@ function pintar() {
   pintarVistas();
   const enLista = typeof vista === 'number';
   document.querySelector('.acciones').hidden = !enLista;
-  $('renombrar').hidden = $('borrarLista').hidden = !enLista;
+  $('renombrar').hidden = $('portadaLista').hidden = $('borrarLista').hidden = !enLista;
   $('importar').hidden = vista !== null;
   $('elegirDeBiblioteca').hidden = !enLista;
   $('elegirDeBiblioteca').textContent = eligiendo ? '✓ Listo' : '＋ Elegir canciones';
@@ -1040,7 +1102,9 @@ function pintar() {
   const vacio = vista === 'fav' ? 'Aún no tienes favoritos. Toca ⋯ en una canción, o el corazón mientras suena.'
     : vista === 'ninguna' ? 'Aún no tienes listas. Crea una con «Nueva lista».'
     : enLista && !eligiendo ? 'Esta lista está vacía.' : 'Aún no hay canciones.';
-  aviso.textContent = visibles.length ? '' : todas.length ? 'No hay canciones con ese nombre.' : vacio;
+  $('ajustes').hidden = vista !== 'ajustes';
+  if (vista === 'ajustes') pintarEspacio();
+  aviso.textContent = visibles.length || vista === 'ajustes' ? '' : todas.length ? 'No hay canciones con ese nombre.' : vacio;
 }
 
 function pintarSeleccion() {
@@ -1151,6 +1215,56 @@ async function anadir(archivos) {
   if (fallos) aviso.textContent = `No se pudieron guardar ${fallos} canciones. Puede que falte espacio.`;
 }
 
+// La foto elegida se recorta en cuadrado y se achica antes de guardarla.
+let alElegirFoto = null;
+function elegirFoto(hacer) {
+  alElegirFoto = hacer;
+  $('fotoPortada').click();
+}
+$('fotoPortada').onchange = async e => {
+  const archivo = e.target.files[0];
+  e.target.value = '';
+  if (!archivo) return;
+  const direccionFoto = URL.createObjectURL(archivo);
+  try {
+    const img = new Image();
+    img.src = direccionFoto;
+    await img.decode();
+    const lado = Math.min(img.naturalWidth, img.naturalHeight);
+    const lienzo = Object.assign(document.createElement('canvas'), { width: 600, height: 600 });
+    lienzo.getContext('2d').drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, 600, 600);
+    await alElegirFoto(lienzo.toDataURL('image/jpeg', .85));
+  } catch (error) {
+    console.warn('No se pudo usar la foto:', error?.name);
+    aviso.textContent = 'No se pudo usar esa foto. Prueba con otra.';
+  } finally {
+    URL.revokeObjectURL(direccionFoto);
+  }
+};
+
+async function ponerPortada(cancion, portada) {
+  await guardarDatos(cancion, { portada });
+  if (cancion.id === actualId) anunciar(cancion);
+  pintar();
+}
+
+$('portadaLista').onclick = () => {
+  const l = listas.find(x => x.id === vista);
+  const poner = async portada => {
+    l.portada = portada;
+    await guardarLista(l);
+    pintar();
+  };
+  if (!l.portada) return elegirFoto(poner);
+  $('listasTitulo').textContent = 'Portada de la lista';
+  $('listasOpciones').replaceChildren(
+    boton('Elegir otra foto', '', () => { $('listasMenu').close(); elegirFoto(poner); }),
+    boton('Quitar la foto', '', () => { $('listasMenu').close(); poner(undefined); }),
+    boton('Cancelar', '', () => $('listasMenu').close()),
+  );
+  $('listasMenu').showModal();
+};
+
 // Menú de cada canción. Los botones actúan al tocarlos, para que el iPhone abra el teclado.
 function abrirMenu(cancion) {
   $('menuTitulo').textContent = cancion.nombre;
@@ -1159,6 +1273,9 @@ function abrirMenu(cancion) {
   $('menuDespues').onclick = () => { $('menu').close(); reproducirDespues(cancion); };
   $('menuFavorito').textContent = cancion.favorita ? '♥ Quitar de favoritos' : '♡ Añadir a favoritos';
   $('menuFavorito').onclick = () => { $('menu').close(); alternarFavorita(cancion); };
+  $('menuPortada').onclick = () => { $('menu').close(); elegirFoto(foto => ponerPortada(cancion, foto)); };
+  $('menuSinPortada').hidden = !datos.get(cancion.id)?.portada;
+  $('menuSinPortada').onclick = () => { $('menu').close(); ponerPortada(cancion, undefined); };
   $('menuQuitar').hidden = vista === 'fav';
   $('menuQuitar').textContent = vista === null ? 'Quitar de la biblioteca' : 'Sacar de la lista';
   $('menuRenombrar').onclick = () => { $('menu').close(); renombrarCancion(cancion); };
@@ -1314,7 +1431,7 @@ $('corazon').onclick = e => {
 const barra = $('secciones');
 const bajoElDedo = e => {
   const caja = barra.getBoundingClientRect();
-  const i = Math.max(0, Math.min(2, Math.floor((e.clientX - caja.left) / caja.width * 3)));
+  const i = Math.max(0, Math.min(ORDEN.length - 1, Math.floor((e.clientX - caja.left) / caja.width * ORDEN.length)));
   if (ORDEN[i] !== seccion) irSeccion(ORDEN[i]);
 };
 barra.addEventListener('pointerdown', e => { barra.setPointerCapture(e.pointerId); bajoElDedo(e); });
@@ -1384,6 +1501,103 @@ $('selLista').onclick = () => {
   $('listasOpciones').replaceChildren(...opciones);
   $('listasMenu').showModal();
 };
+
+// --- Ajustes: temas ---
+const TEMAS = {
+  lavanda: { nombre: 'Lavanda', noche: '#22223b', pizarra: '#4a4e69', malva: '#a898e0', rosa: '#c9a4ff', suave: '#c6bbee', fuerte: '#ff9ed2', panel: '#3a3c57', dialogo: '#34325a', halo: '#9d7bff' },
+  oceano: { nombre: 'Océano', noche: '#0f2233', pizarra: '#2f5575', malva: '#7fb4dc', rosa: '#6fd3ff', suave: '#b5d8f0', fuerte: '#7df0d0', panel: '#1f3d57', dialogo: '#193651', halo: '#2f9bff' },
+  cereza: { nombre: 'Cereza', noche: '#2b1526', pizarra: '#6b3558', malva: '#d68ab5', rosa: '#ff8cc6', suave: '#efbfd9', fuerte: '#ffa08f', panel: '#48243d', dialogo: '#432039', halo: '#ff4f9a' },
+  menta: { nombre: 'Menta', noche: '#10251f', pizarra: '#2f5c4e', malva: '#83c2ab', rosa: '#72f0bd', suave: '#bce5d5', fuerte: '#c4f56b', panel: '#1f4237', dialogo: '#1a3b31', halo: '#22d39a' },
+  negro: { nombre: 'Negro', noche: '#000000', pizarra: '#2e2e3a', malva: '#9d9db5', rosa: '#c9a4ff', suave: '#c4c4d6', fuerte: '#ff9ed2', panel: '#17171f', dialogo: '#1b1b25', halo: '#5b3fb0' },
+};
+let tema = TEMAS[localStorage.getItem('tema')] ? localStorage.getItem('tema') : 'lavanda';
+function ponerTema(nuevo) {
+  tema = nuevo;
+  localStorage.setItem('tema', tema);
+  const { nombre, ...colores } = TEMAS[tema];
+  for (const [clave, color] of Object.entries(colores)) document.documentElement.style.setProperty('--' + clave, color);
+  document.querySelector('meta[name=theme-color]').content = colores.noche;
+  for (const b of $('temas').children) b.classList.toggle('activa', b.dataset.t === tema);
+}
+for (const [clave, t] of Object.entries(TEMAS)) {
+  const b = boton('', '', () => ponerTema(clave));
+  b.dataset.t = clave;
+  const muestra = document.createElement('i');
+  muestra.style.cssText = `--c1: ${t.rosa}; --c2: ${t.fuerte}; --c3: ${t.noche}`;
+  b.append(muestra, t.nombre);
+  $('temas').append(b);
+}
+ponerTema(tema);
+
+// --- Ajustes: espacio ---
+const tamano = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : (n / 1e6).toFixed(1) + ' MB';
+async function pintarEspacio() {
+  const total = canciones.reduce((suma, c) => suma + c.archivo.size, 0);
+  $('espacio').textContent = `${tamano(total)} en ${canciones.length === 1 ? '1 canción' : canciones.length + ' canciones'}`;
+  const e = await navigator.storage?.estimate?.().catch(() => null);
+  $('espacioLibre').textContent = e?.quota ? `El navegador le deja a la app hasta unos ${tamano(e.quota)}.` : '';
+}
+
+// --- Ajustes: ecualizador ---
+// El audio solo pasa por el ecualizador si se activa: apagado, suena directo como siempre.
+const BANDAS = [['Graves', 60, 'lowshelf'], ['Bajos', 230, 'peaking'], ['Medios', 910, 'peaking'], ['Voces', 3600, 'peaking'], ['Agudos', 14000, 'highshelf']];
+const PREAJUSTES = { 'Normal': [0, 0, 0, 0, 0], 'Más bajos': [7, 4, 0, 0, 0], 'Voz': [-3, -1, 3, 4, 1], 'Brillante': [0, 0, 0, 3, 6] };
+let eq = { activo: false, ganancias: [0, 0, 0, 0, 0] };
+try { eq = { ...eq, ...JSON.parse(localStorage.getItem('eq')) }; } catch {}
+let contexto = null, fuente = null, volumen = null, filtros = [];
+
+function encenderEq() {
+  if (contexto) return;
+  const Contexto = window.AudioContext || window.webkitAudioContext;
+  if (!Contexto) return;
+  contexto = new Contexto();
+  fuente = contexto.createMediaElementSource(audio);
+  volumen = contexto.createGain();
+  filtros = BANDAS.map(([, hz, tipo]) => Object.assign(contexto.createBiquadFilter(), { type: tipo }));
+  BANDAS.forEach(([, hz], i) => { filtros[i].frequency.value = hz; });
+  [volumen, ...filtros].reduce((a, b) => (a.connect(b), b)).connect(contexto.destination);
+  conectarEq();
+}
+function conectarEq() {
+  if (!contexto) return;
+  fuente.disconnect();
+  fuente.connect(eq.activo ? volumen : contexto.destination);
+  filtros.forEach((f, i) => { f.gain.value = eq.ganancias[i]; });
+  volumen.gain.value = 10 ** (-Math.max(0, ...eq.ganancias) / 20); // baja un poco para que no sature
+}
+function pintarEq() {
+  $('eqActivo').checked = eq.activo;
+  $('eqControles').classList.toggle('apagado', !eq.activo);
+  $('eqNota').textContent = eq.activo ? 'De prueba: si la música se corta al bloquear el iPhone, apágalo y cierra la app.'
+    : contexto ? 'Apagado. Para quitarlo del todo, cierra la app y vuelve a abrirla.' : 'De prueba: en iPhone puede cortar la música con la pantalla bloqueada.';
+  [...$('bandas').children].forEach((fila_, i) => {
+    fila_.querySelector('input').value = eq.ganancias[i];
+    fila_.querySelector('output').textContent = (eq.ganancias[i] > 0 ? '+' : '') + eq.ganancias[i];
+  });
+}
+function guardarEq() {
+  localStorage.setItem('eq', JSON.stringify(eq));
+  conectarEq();
+  pintarEq();
+}
+BANDAS.forEach(([nombre], i) => {
+  const fila_ = document.createElement('label');
+  fila_.className = 'banda';
+  const control = Object.assign(document.createElement('input'), { type: 'range', min: -8, max: 8, step: 1 });
+  control.oninput = () => { eq.ganancias[i] = Number(control.value); guardarEq(); };
+  fila_.append(nombre, control, document.createElement('output'));
+  $('bandas').append(fila_);
+});
+for (const [nombre, valores] of Object.entries(PREAJUSTES)) {
+  $('preajustes').append(boton(nombre, '', () => { eq.ganancias = [...valores]; guardarEq(); }));
+}
+$('eqActivo').onchange = () => {
+  eq.activo = $('eqActivo').checked;
+  if (eq.activo) { encenderEq(); contexto?.resume(); }
+  guardarEq();
+};
+pintarEq();
+document.addEventListener('visibilitychange', () => { if (!audio.paused) contexto?.resume(); });
 
 $('buscar').oninput = pintar;
 $('buscar').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; // esconde el teclado
