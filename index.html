@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Mi Música">
+<meta name="apple-mobile-web-app-title" content="Nocta">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Mi Música</title>
+<title>Nocta</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-180.png">
 <meta name="theme-color" content="#0d0b14">
@@ -64,12 +64,24 @@
   .controles .modo svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .controles .modo.activo { color: var(--acento); }
   #repetir.una::after { content: '1'; position: absolute; top: 6px; right: 8px; font-size: 12px; font-weight: 700; }
+  .sonando-ahora { cursor: pointer; }
+  #cerrar, #deLista { display: none; }
+  body.ampliado { overflow: hidden; }
+  .reproductor.grande { top: 0; bottom: 0; left: 0; right: 0; max-width: 600px; border-radius: 0; overflow-y: auto;
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    background: var(--fondo) linear-gradient(180deg, #3b2670, var(--fondo) 75%);
+    padding: calc(env(safe-area-inset-top) + 56px) 28px calc(env(safe-area-inset-bottom) + 24px); }
+  .grande #cerrar { display: block; position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 12px; width: 48px; height: 48px; font-size: 26px; }
+  .grande .sonando-ahora { flex-direction: column; gap: 6px; cursor: default; margin-bottom: 16px; }
+  .grande #caratula { width: min(100%, 360px, 45vh); height: auto; aspect-ratio: 1; border-radius: 20px; box-shadow: 0 16px 48px #000a; margin-bottom: 20px; }
+  .grande .sonando-ahora #titulo { flex: none; width: 100%; text-align: center; font-size: 22px; white-space: normal; overflow-wrap: anywhere; }
+  .grande #deLista { display: block; color: var(--suave); }
   #play .pausa, #play.sonando .tocar { display: none; }
   #play.sonando .pausa { display: block; }
 </style>
 </head>
 <body>
-<h1>Mi Música</h1>
+<h1>Nocta</h1>
 <nav id="vista" aria-label="Biblioteca y listas"></nav>
 
 <div class="acciones">
@@ -86,9 +98,11 @@
 
 <footer class="reproductor">
   <audio id="audio" playsinline></audio>
-  <div class="sonando-ahora">
+  <button id="cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+  <div class="sonando-ahora" id="abrir">
     <img id="caratula" alt="" hidden>
     <div id="titulo">Nada sonando</div>
+    <div id="deLista"></div>
   </div>
   <input id="progreso" type="range" min="0" max="1000" value="0" aria-label="Avance de la canción">
   <div class="tiempos"><span id="transcurrido">0:00</span><span id="duracion">0:00</span></div>
@@ -254,10 +268,11 @@ function anunciar(cancion) {
   $('titulo').textContent = cancion.nombre;
   $('caratula').src = foto;
   $('caratula').hidden = false;
+  $('deLista').textContent = listas.find(x => x.id === origen)?.nombre ?? 'Biblioteca';
   if ('mediaSession' in navigator) {
     const l = listas.find(x => x.id === origen);
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: cancion.nombre, artist: l ? l.nombre : 'Mi Música', artwork: [{ src: foto }],
+      title: cancion.nombre, artist: l ? l.nombre : 'Nocta', artwork: [{ src: foto }],
     });
   }
 }
@@ -332,6 +347,8 @@ function vaciarReproductor() {
   audio.load();
   $('titulo').textContent = 'Nada sonando';
   $('caratula').hidden = true;
+  $('deLista').textContent = '';
+  ampliar(false);
   $('play').classList.remove('sonando');
   pintarProgreso();
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
@@ -501,6 +518,14 @@ $('archivos').addEventListener('change', async e => {
   await anadir([...e.target.files]);
   e.target.value = '';
 });
+
+// Pantalla grande: es el mismo reproductor, ocupando todo.
+function ampliar(si) {
+  document.querySelector('.reproductor').classList.toggle('grande', si);
+  document.body.classList.toggle('ampliado', si);
+}
+$('abrir').onclick = () => { if (actualId !== null) ampliar(true); };
+$('cerrar').onclick = () => ampliar(false);
 
 $('anterior').onclick = () => mover(-1);
 $('siguiente').onclick = () => mover(1);
