@@ -229,7 +229,8 @@
   .temas button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; font-size: 12px; font-weight: 500; }
   .temas i { width: 44px; height: 44px; border-radius: 50%; border: 3px solid transparent; background: linear-gradient(135deg, var(--c1), var(--c2) 50%, var(--c3) 50%) border-box; }
   .temas button.activa i { border-color: var(--crema); }
-  #progreso { height: 34px; margin: 0; touch-action: none; }
+  #pista { touch-action: none; cursor: pointer; }
+  #progreso { display: block; height: 34px; margin: 0; pointer-events: none; }
 </style>
 </head>
 <body>
@@ -333,7 +334,7 @@
     <button id="verCola" type="button" aria-label="Cola de reproducción" hidden><svg viewBox="0 0 24 24"><path d="M3 6h13M3 12h9M3 18h9M16 12l6 4-6 4z"/></svg></button>
     </div>
   </div>
-  <input id="progreso" type="range" min="0" max="1000" value="0" aria-label="Avance de la canción">
+  <div id="pista"><input id="progreso" type="range" min="0" max="1000" value="0" aria-label="Avance de la canción"></div>
   <div class="tiempos"><span id="transcurrido">0:00</span><span id="duracion">0:00</span></div>
   <div class="controles">
     <button id="aleatorio" class="modo" aria-label="Aleatorio"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
@@ -1398,7 +1399,7 @@ $('cerrar').onclick = () => ampliar(false);
 let arrastre = null;
 const panel = document.querySelector('.reproductor');
 panel.addEventListener('pointerdown', e => {
-  if (!panel.classList.contains('grande') || !e.isPrimary || e.target.closest('button, input')) return;
+  if (!panel.classList.contains('grande') || !e.isPrimary || e.target.closest('button, input, #pista')) return;
   arrastre = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, bajado: 0, eje: null };
   panel.setPointerCapture(e.pointerId);
 });
@@ -1590,20 +1591,35 @@ function mostrarPunto(p) {
   $('progreso').style.setProperty('--avance', p * 100 + '%');
   $('transcurrido').textContent = reloj(p * audio.duration);
 }
-$('progreso').addEventListener('pointerdown', e => {
+let puntoElegido = 0;
+$('pista').addEventListener('pointerdown', e => {
   if (!e.isPrimary || !Number.isFinite(audio.duration)) return;
   e.preventDefault();
   buscando = true;
-  $('progreso').setPointerCapture(e.pointerId);
-  mostrarPunto(puntoBarra(e));
+  $('pista').setPointerCapture(e.pointerId);
+  mostrarPunto(puntoElegido = puntoBarra(e));
 });
-$('progreso').addEventListener('pointermove', e => { if (buscando) mostrarPunto(puntoBarra(e)); });
-$('progreso').addEventListener('pointerup', e => {
+$('pista').addEventListener('pointermove', e => { if (buscando) mostrarPunto(puntoElegido = puntoBarra(e)); });
+// Se salta al punto aunque el iPhone dé el gesto por cancelado en vez de terminado.
+function soltarBarra() {
   if (!buscando) return;
   buscando = false;
-  audio.currentTime = puntoBarra(e) * audio.duration;
-});
-$('progreso').addEventListener('pointercancel', () => { buscando = false; pintarProgreso(); });
+  saltarA(puntoElegido * audio.duration);
+}
+for (const evento of ['pointerup', 'pointercancel', 'lostpointercapture']) $('pista').addEventListener(evento, soltarBarra);
+function saltarA(segundo) {
+  if (!Number.isFinite(segundo)) return;
+  audio.currentTime = segundo;
+  pintarProgreso();
+}
+// Le dice a la pantalla bloqueada cuánto dura y por dónde va, para que su barra funcione.
+function avisarPosicion() {
+  if (!navigator.mediaSession?.setPositionState || !Number.isFinite(audio.duration) || !audio.duration) return;
+  try {
+    navigator.mediaSession.setPositionState({ duration: audio.duration, playbackRate: audio.playbackRate || 1, position: Math.min(audio.currentTime, audio.duration) });
+  } catch {}
+}
+for (const evento of ['loadedmetadata', 'playing', 'pause', 'seeked']) audio.addEventListener(evento, avisarPosicion);
 $('progreso').oninput = e => { // teclado
   if (!buscando && audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration;
 };
@@ -1633,7 +1649,7 @@ function ponerControles() {
     nexttrack: () => mover(1),
     seekbackward: null,
     seekforward: null,
-    seekto: e => { audio.currentTime = e.seekTime; },
+    seekto: e => { saltarA(e.seekTime); avisarPosicion(); },
   };
   for (const [nombre, accion] of Object.entries(acciones)) {
     try { navigator.mediaSession.setActionHandler(nombre, accion); } catch {} // no todos existen en todos
