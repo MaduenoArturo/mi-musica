@@ -231,6 +231,14 @@
   .temas button.activa i { border-color: var(--crema); }
   #pista { touch-action: none; cursor: pointer; }
   #progreso { display: block; height: 34px; margin: 0; pointer-events: none; }
+  #verComo svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #rejilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; }
+  #rejilla button { display: flex; flex-direction: column; gap: 3px; padding: 0; text-align: left; min-width: 0; }
+  #rejilla .tapa { width: 100%; aspect-ratio: 1; margin-bottom: 5px; border-radius: 22px; display: grid; place-items: center; font-size: 46px;
+    background: linear-gradient(135deg, var(--a), var(--b)); background-size: cover; background-position: center; box-shadow: 0 10px 24px #0006; }
+  #rejilla .nueva .tapa { background: color-mix(in srgb, var(--rosa) 15%, transparent); border: 1px dashed var(--rosa); color: var(--rosa); box-shadow: none; }
+  #rejilla b, #rejilla small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #rejilla small { font-weight: 400; color: var(--suave); }
 </style>
 </head>
 <body>
@@ -240,6 +248,7 @@
   <label id="importar" class="principal">＋ Añadir canciones
     <input id="archivos" type="file" accept=".mp3,.m4a,.wav,.aac,.flac" multiple hidden>
   </label>
+  <button id="verComo" type="button" class="cuadrado" hidden></button>
 </header>
 <nav id="vista" aria-label="Biblioteca y listas"></nav>
 
@@ -256,6 +265,7 @@
 </div>
 <p id="aviso" role="status"></p>
 <ul id="lista"></ul>
+<div id="rejilla" hidden></div>
 
 <div id="ajustes" hidden>
   <section class="tarjeta">
@@ -367,6 +377,7 @@ let vista = null;     // lo que se ve: null = biblioteca, 'fav', id de una lista
 let seccion = 'biblioteca';
 let ordenBiblioteca = localStorage.getItem('ordenBiblioteca') || 'antiguas';
 let listaActual = null; // última lista vista
+let enCuadricula = localStorage.getItem('listasEnCuadricula') === 'si';
 let datos = new Map();  // id de canción -> { nombre, favorita }
 let eligiendo = false;
 let seleccion = null; // ids marcados al seleccionar varias (null = no se está seleccionando)
@@ -1064,10 +1075,10 @@ function irSeccion(nueva) {
   const paso = ORDEN.indexOf(nueva) - ORDEN.indexOf(seccion);
   seccion = nueva;
   const lista_ = listas.some(l => l.id === listaActual) ? listaActual : listas[0]?.id ?? 'ninguna';
-  irA(nueva === 'favoritos' ? 'fav' : nueva === 'listas' ? lista_ : nueva === 'ajustes' ? 'ajustes' : null);
+  irA(nueva === 'favoritos' ? 'fav' : nueva === 'listas' ? (enCuadricula ? 'cuadricula' : lista_) : nueva === 'ajustes' ? 'ajustes' : null);
   scrollTo(0, 0);
   if (paso && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    (nueva === 'ajustes' ? $('ajustes') : lista).animate([{ translate: Math.sign(paso) * 60 + 'px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, easing: 'ease-out' });
+    (nueva === 'ajustes' ? $('ajustes') : vista === 'cuadricula' ? $('rejilla') : lista).animate([{ translate: Math.sign(paso) * 60 + 'px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, easing: 'ease-out' });
   }
 }
 
@@ -1083,7 +1094,8 @@ function pintarVistas() {
     if (foto) b.prepend(Object.assign(new Image(), { src: foto, alt: '' }));
     return b;
   };
-  $('vista').hidden = seccion !== 'listas';
+  $('vista').hidden = seccion !== 'listas' || vista === 'cuadricula';
+  if (enCuadricula) return $('vista').replaceChildren(boton('‹ Mis listas', '', () => irA('cuadricula')));
   $('vista').replaceChildren(
     ...listas.map(l => chip(l.nombre + ' · ' + cancionesDe(l.id).length, l.id)),
     boton('＋ Nueva lista', 'nueva', nuevaLista),
@@ -1117,9 +1129,41 @@ function pintar() {
   const vacio = vista === 'fav' ? 'Aún no tienes favoritos. Toca ⋯ en una canción, o el corazón mientras suena.'
     : vista === 'ninguna' ? 'Aún no tienes listas. Crea una con «Nueva lista».'
     : enLista && !eligiendo ? 'Esta lista está vacía.' : 'Aún no hay canciones.';
+  pintarRejilla();
   $('ajustes').hidden = vista !== 'ajustes';
   if (vista === 'ajustes') pintarEspacio();
-  aviso.textContent = visibles.length || vista === 'ajustes' ? '' : todas.length ? 'No hay canciones con ese nombre.' : vacio;
+  aviso.textContent = visibles.length || vista === 'ajustes' || vista === 'cuadricula' ? '' : todas.length ? 'No hay canciones con ese nombre.' : vacio;
+}
+
+const ICONO_CUADRICULA = 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z';
+const ICONO_LISTA = 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01';
+
+// Las listas como cuadros grandes: su foto, o la de su primera canción que tenga una.
+function pintarRejilla() {
+  const b = $('verComo');
+  b.hidden = seccion !== 'listas' || !!seleccion;
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${enCuadricula ? ICONO_LISTA : ICONO_CUADRICULA}"/></svg>`;
+  b.setAttribute('aria-label', enCuadricula ? 'Ver como lista' : 'Ver como cuadrícula');
+  $('rejilla').hidden = vista !== 'cuadricula';
+  if (vista !== 'cuadricula') return $('rejilla').replaceChildren();
+  const cuadro = (titulo, detalle, clase, alTocar, foto, colores) => {
+    const c = boton('', clase, alTocar);
+    const tapa = document.createElement('span');
+    tapa.className = 'tapa';
+    if (colores) { tapa.style.setProperty('--a', colores[0]); tapa.style.setProperty('--b', colores[1]); }
+    if (foto) tapa.style.backgroundImage = `url("${foto}")`;
+    else tapa.textContent = clase ? '＋' : '♪';
+    c.append(tapa, Object.assign(document.createElement('b'), { textContent: titulo }), Object.assign(document.createElement('small'), { textContent: detalle }));
+    return c;
+  };
+  $('rejilla').replaceChildren(
+    ...listas.map(l => {
+      const suyas = cancionesDe(l.id);
+      const foto = l.portada || suyas.map(c => fotoDe(c.id)).find(Boolean);
+      return cuadro(l.nombre, suyas.length === 1 ? '1 canción' : suyas.length + ' canciones', '', () => irA(l.id), foto, tonos(l.id));
+    }),
+    cuadro('Nueva lista', '', 'nueva', nuevaLista),
+  );
 }
 
 function pintarSeleccion() {
@@ -1554,6 +1598,12 @@ async function pintarEspacio() {
 }
 
 localStorage.removeItem('eq'); // del ecualizador que se quitó
+
+$('verComo').onclick = () => {
+  enCuadricula = !enCuadricula;
+  localStorage.setItem('listasEnCuadricula', enCuadricula ? 'si' : 'no');
+  irSeccion('listas');
+};
 
 $('buscar').oninput = pintar;
 $('buscar').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; // esconde el teclado
