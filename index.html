@@ -167,9 +167,11 @@
   .asa:active { transform: none; }
   .asa + .cancion { padding-left: 2px; }
   @property --tinte { syntax: '<color>'; inherits: true; initial-value: #6d5aa8; }
-  .reproductor { transition: --tinte .7s; }
-  .reproductor.grande { background: radial-gradient(140% 75% at 50% 25%, var(--tinte), transparent 80%),
+  #fondo { display: none; position: absolute; inset: 0; z-index: -1; }
+  .grande #fondo { display: block; }
+  #fondo i { position: absolute; inset: 0; background: radial-gradient(140% 75% at 50% 25%, var(--tinte), transparent 80%),
       linear-gradient(180deg, var(--tinte), color-mix(in srgb, var(--tinte) 70%, var(--noche)) 60%, color-mix(in srgb, var(--tinte) 35%, var(--noche))); }
+  .reproductor.grande { background: var(--noche); }
   .reproductor.grande { --rosa: var(--crema); --suave: #fbf8ffcc; --malva: #fbf8ff99; }
   .busqueda { display: flex; align-items: center; gap: 8px; }
   .busqueda #buscar { flex: 1; min-width: 0; }
@@ -339,6 +341,7 @@
 
 <footer class="reproductor">
   <audio id="audio" playsinline></audio>
+  <div id="fondo" aria-hidden="true"><i></i><i></i></div>
   <button id="cerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
   <div class="sonando-ahora" id="abrir">
     <img id="caratula" alt="" hidden>
@@ -593,7 +596,36 @@ async function tintar(foto, id) {
     // La luz se limita para que las letras blancas siempre se lean.
     tintes.set(foto, `hsl(${Math.round(tono)} ${Math.round(Math.min(viveza, .65) * 100)}% ${Math.round(Math.min(Math.max(luz, .3), .5) * 100)}%)`);
   }
-  if (id === actualId) document.querySelector('.reproductor').style.setProperty('--tinte', tintes.get(foto));
+  if (id === actualId) ponerFondo(tintes.get(foto));
+}
+
+let tinteActual = '';
+function ponerFondo(color) {
+  if (color === tinteActual) return;
+  tinteActual = color;
+  const capa = $('fondo').firstElementChild; // la de abajo pasa arriba con el color nuevo
+  capa.style.setProperty('--tinte', color);
+  $('fondo').append(capa);
+  capa.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease-in-out' });
+}
+
+// Deja listas las portadas de la anterior y la siguiente, para que al cambiar no haya tirón.
+let preparadas = [], esperaPreparar = null;
+function prepararVecinas() {
+  clearTimeout(esperaPreparar);
+  esperaPreparar = setTimeout(() => {
+    if (actualId === null) return;
+    const c = cola();
+    const i = c.findIndex(x => x.id === actualId);
+    if (i < 0) return;
+    preparadas = [1, -1].map(paso => {
+      const vecina = c[(i + paso + c.length) % c.length];
+      const foto = fotoDe(vecina.id) || portadaPropia(vecina.id);
+      const img = Object.assign(new Image(), { src: foto });
+      img.decode().then(() => tintar(foto, vecina.id)).catch(() => {});
+      return img;
+    });
+  }, 500); // cuando ya terminó la animación
 }
 
 // Lo que se ve en el reproductor y en la pantalla bloqueada.
@@ -640,7 +672,7 @@ function animarCambio() {
   const copia = img.cloneNode();
   copia.removeAttribute('id');
   Object.assign(copia.style, { position: 'fixed', left: caja.left + 'px', top: caja.top + 'px', width: caja.width + 'px',
-    height: caja.height + 'px', borderRadius: getComputedStyle(img).borderRadius, objectFit: 'cover', zIndex: 30, pointerEvents: 'none' });
+    height: caja.height + 'px', borderRadius: getComputedStyle(img).borderRadius, boxShadow: getComputedStyle(img).boxShadow, willChange: 'translate', objectFit: 'cover', zIndex: 30, pointerEvents: 'none' });
   document.body.append(copia);
   setTimeout(() => copia.remove(), opciones.duration);
   const sale = -direccion * distancia, entra = direccion * distancia;
@@ -655,9 +687,10 @@ function animarCambio() {
 function cargar(cancion, reproducir) {
   const cambia = actualId !== null && actualId !== cancion.id;
   actualId = cancion.id;
-  if (urlActual) URL.revokeObjectURL(urlActual);
+  const anterior = urlActual;
   urlActual = URL.createObjectURL(cancion.archivo);
   audio.src = urlActual;
+  if (anterior) URL.revokeObjectURL(anterior);
   pintarProgreso();
   marcar();
   const deslizar = cambia ? animarCambio() : null;
@@ -665,6 +698,7 @@ function cargar(cancion, reproducir) {
   deslizar?.();
   if ($('colaPanel').open) pintarCola();
   if (reproducir) tocar();
+  prepararVecinas();
 }
 
 // La cola: las canciones que van a sonar, en orden. Se arma con la sección o lista desde la que
@@ -1563,6 +1597,7 @@ function conectarEq() {
   fuente.disconnect();
   fuente.connect(eq.activo ? volumen : contexto.destination);
   filtros.forEach((f, i) => { f.gain.value = eq.ganancias[i]; });
+  volumen.gain.cancelScheduledValues(0);
   volumen.gain.value = 10 ** (-Math.max(0, ...eq.ganancias) / 20); // baja un poco para que no sature
 }
 function pintarEq() {
@@ -1591,6 +1626,18 @@ BANDAS.forEach(([nombre], i) => {
 for (const [nombre, valores] of Object.entries(PREAJUSTES)) {
   $('preajustes').append(boton(nombre, '', () => { eq.ganancias = [...valores]; guardarEq(); }));
 }
+// En iPhone no se puede bajar el volumen de otra forma, así que la entrada suave va solo con el ecualizador.
+audio.addEventListener('loadstart', () => { entradaSuave = true; });
+let entradaSuave = false;
+audio.addEventListener('playing', () => {
+  if (!entradaSuave) return;
+  entradaSuave = false;
+  if (!contexto || !eq.activo) return;
+  const hasta = volumen.gain.value, ahora = contexto.currentTime;
+  volumen.gain.cancelScheduledValues(ahora);
+  volumen.gain.setValueAtTime(0, ahora);
+  volumen.gain.linearRampToValueAtTime(hasta, ahora + .5);
+});
 $('eqActivo').onchange = () => {
   eq.activo = $('eqActivo').checked;
   if (eq.activo) { encenderEq(); contexto?.resume(); }
