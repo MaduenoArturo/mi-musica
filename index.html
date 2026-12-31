@@ -239,6 +239,12 @@
   #rejilla .nueva .tapa { background: color-mix(in srgb, var(--rosa) 15%, transparent); border: 1px dashed var(--rosa); color: var(--rosa); box-shadow: none; }
   #rejilla b, #rejilla small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #rejilla small { font-weight: 400; color: var(--suave); }
+  li[data-quitar]::after { content: 'Sigue esta'; position: absolute; top: 0; bottom: 0; left: calc(100% + 6px); width: 100%;
+    display: flex; align-items: center; padding-left: 18px; border-radius: 18px; font-weight: 600; color: var(--noche); background: var(--rosa); }
+  #nota { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 14px); translate: -50% 0; z-index: 40; max-width: calc(100% - 40px);
+    padding: 11px 18px; border-radius: 99px; background: var(--crema); color: var(--noche); font-size: 14px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 10px 30px #0008; pointer-events: none; opacity: 0; transition: opacity .25s; }
+  #nota.visible { opacity: 1; }
 </style>
 </head>
 <body>
@@ -330,6 +336,8 @@
 </div>
 
 <dialog id="listasMenu"><h2 id="listasTitulo"></h2><div id="listasOpciones"></div></dialog>
+
+<div id="nota" role="status"></div>
 
 <footer class="reproductor">
   <audio id="audio" playsinline></audio>
@@ -996,7 +1004,16 @@ function fila(cancion) {
   return li;
 }
 
-// Deslizar una canción a la derecha para quitarla (siempre pregunta antes).
+// Mensaje corto arriba que se quita solo.
+let esperaNota = null;
+function avisarNota(mensaje) {
+  $('nota').textContent = mensaje;
+  $('nota').classList.add('visible');
+  clearTimeout(esperaNota);
+  esperaNota = setTimeout(() => $('nota').classList.remove('visible'), 1800);
+}
+
+// Deslizar a la derecha quita la canción (siempre pregunta antes); a la izquierda la pone como siguiente.
 function deslizable(li, cancion) {
   li.dataset.quitar = typeof vista === 'number' ? 'Sacar' : 'Quitar';
   let toque = null, arrastrada = false;
@@ -1023,11 +1040,12 @@ function deslizable(li, cancion) {
     if (e.pointerId !== toque?.id) return;
     const dx = e.clientX - toque.x;
     if (!arrastrada) {
-      if (dx < 12 || dx < Math.abs(e.clientY - toque.y) * 1.5) return; // todavía es un toque o desplazamiento
+      if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - toque.y) * 1.5) return; // todavía es un toque o desplazamiento
       arrastrada = true;
       li.setPointerCapture(e.pointerId);
     }
-    toque.dx = Math.max(0, dx);
+    const puedeSeguir = actualId !== null && cancion.id !== actualId; // la que suena no puede ser la siguiente
+    toque.dx = puedeSeguir ? dx : Math.max(0, dx);
     li.style.transform = `translateX(${toque.dx}px)`;
   });
   const soltar = async e => {
@@ -1035,10 +1053,13 @@ function deslizable(li, cancion) {
     const dx = toque.dx;
     toque = null;
     if (!arrastrada) return;
-    const lejos = e.type === 'pointerup' && dx > li.offsetWidth * .35;
+    const lejos = e.type === 'pointerup' && Math.abs(dx) > li.offsetWidth * .35;
     li.style.transform = '';
     li.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], { duration: 250, easing: 'ease-out' });
-    if (lejos) await quitar(cancion, true);
+    if (!lejos) return;
+    if (dx > 0) return quitar(cancion, true);
+    reproducirDespues(cancion);
+    avisarNota('Sigue: ' + cancion.nombre);
   };
   li.addEventListener('pointerup', soltar);
   li.addEventListener('pointercancel', soltar);
