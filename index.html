@@ -120,6 +120,22 @@
   li[data-quitar]::before { content: attr(data-quitar); position: absolute; top: 0; bottom: 0; right: calc(100% + 6px); width: 100%;
     display: flex; align-items: center; justify-content: flex-end; padding-right: 18px; border-radius: 18px; font-weight: 600;
     color: var(--noche); background: #ff9ed2; }
+  body { padding-bottom: calc(env(safe-area-inset-bottom) + 290px); }
+  .reproductor { bottom: calc(env(safe-area-inset-bottom) + 70px); }
+  .reproductor.grande { z-index: 20; }
+  #secciones { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 8px); max-width: 580px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px; border-radius: 99px; background: #3a3c57f2;
+    border: 1px solid #fbf8ff1f; box-shadow: 0 8px 24px #0007; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #secciones button { position: relative; padding: 10px 0; font-size: 14px; color: var(--suave); }
+  #secciones button.activa { color: var(--noche); }
+  #indicador { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 3); border-radius: 99px;
+    background: linear-gradient(135deg, #c9a4ff, #ff9ed2); transition: transform .35s var(--rebote); }
+  #corazon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--malva); }
+  #corazon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+  #corazon.activa { color: #ff7ec0; }
+  #corazon.activa svg { fill: currentColor; }
+  .marca { flex: none; color: #ff7ec0; }
+  #menu #menuFavorito { color: var(--rosa); }
 </style>
 </head>
 <body>
@@ -154,6 +170,7 @@
 
 <dialog id="menu">
   <h2 id="menuTitulo"></h2>
+  <button id="menuFavorito" type="button"></button>
   <button id="menuRenombrar" type="button">Renombrar</button>
   <button id="menuQuitar" type="button"></button>
   <button class="cancelar" type="button">Cancelar</button>
@@ -166,6 +183,7 @@
     <img id="caratula" alt="" hidden>
     <div id="titulo">Nada sonando</div>
     <div id="deLista"></div>
+    <button id="corazon" type="button" aria-label="Favorita" hidden><svg viewBox="0 0 24 24"><path d="M12 20.5C5 15.5 3 12 3 8.8 3 6.2 5 4.2 7.5 4.2c1.9 0 3.500 1.100 4.500 2.800 1-1.700 2.600-2.800 4.500-2.800C19 4.200 21 6.200 21 8.800c0 3.200-2 6.700-9 11.700z"/></svg></button>
   </div>
   <input id="progreso" type="range" min="0" max="1000" value="0" aria-label="Avance de la canción">
   <div class="tiempos"><span id="transcurrido">0:00</span><span id="duracion">0:00</span></div>
@@ -181,6 +199,13 @@
   </div>
 </footer>
 
+<nav id="secciones" aria-label="Secciones">
+  <span id="indicador"></span>
+  <button type="button" data-s="favoritos">♥ Favoritos</button>
+  <button type="button" data-s="biblioteca">Biblioteca</button>
+  <button type="button" data-s="listas">Listas</button>
+</nav>
+
 <script>
 const $ = id => document.getElementById(id);
 const audio = $('audio');
@@ -188,7 +213,10 @@ const lista = $('lista');
 const aviso = $('aviso');
 let canciones = [];   // biblioteca guardada
 let listas = [];      // { id, nombre, ids: [id de canción] }
-let vista = null;     // lo que se ve: null = biblioteca, o id de una lista
+let vista = null;     // lo que se ve: null = biblioteca, 'fav', id de una lista o 'ninguna'
+let seccion = 'biblioteca';
+let listaActual = null; // última lista vista
+let datos = new Map();  // id de canción -> { nombre, favorita }
 let eligiendo = false;
 let origen = null;    // de dónde suena: null = biblioteca, o id de una lista
 let actualId = null;  // canción cargada
@@ -213,6 +241,7 @@ function abrir(base, almacen) {
 const bases = {
   canciones: abrir('mi-musica', 'canciones'),
   listas: abrir('mi-musica-listas', 'listas'),
+  datos: abrir('nocta-datos', 'datos'),
 };
 
 async function enAlmacen(nombre, modo, operacion) {
@@ -227,6 +256,14 @@ async function enAlmacen(nombre, modo, operacion) {
 
 const leer = nombre => enAlmacen(nombre, 'readonly', a => a.getAll());
 const guardarLista = l => enAlmacen('listas', 'readwrite', a => a.put(l));
+
+// Nombre nuevo y favorita van en su propio almacén. Volver a guardar la canción entera
+// puede dañar el audio en el iPhone.
+async function guardarDatos(cancion, cambios) {
+  const d = { ...datos.get(cancion.id), ...cambios, id: cancion.id };
+  datos.set(cancion.id, d);
+  await enAlmacen('datos', 'readwrite', a => a.put(d));
+}
 
 // --- Portadas: la imagen que traen dentro muchos archivos MP3 y M4A ---
 const portadas = new Map(); // id de canción -> dirección de su imagen (o null si no trae)
@@ -340,11 +377,12 @@ function anunciar(cancion) {
   $('titulo').textContent = cancion.nombre;
   $('caratula').src = foto;
   $('caratula').hidden = false;
-  $('deLista').textContent = listas.find(x => x.id === origen)?.nombre ?? 'Biblioteca';
+  $('deLista').textContent = origen === 'fav' ? 'Favoritos' : listas.find(x => x.id === origen)?.nombre ?? 'Biblioteca';
+  pintarCorazon();
   if ('mediaSession' in navigator) {
     const l = listas.find(x => x.id === origen);
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: cancion.nombre, artist: l ? l.nombre : 'Nocta', artwork: [{ src: foto }],
+      title: cancion.nombre, artist: origen === 'fav' ? 'Favoritos' : l ? l.nombre : 'Nocta', artwork: [{ src: foto }],
     });
   }
 }
@@ -352,6 +390,7 @@ function anunciar(cancion) {
 // --- Reproductor ---
 function cancionesDe(idLista) {
   if (idLista === null) return canciones;
+  if (idLista === 'fav') return canciones.filter(c => c.favorita);
   const l = listas.find(x => x.id === idLista);
   return l ? l.ids.map(id => canciones.find(c => c.id === id)).filter(Boolean) : [];
 }
@@ -368,7 +407,7 @@ function animarCambio() {
   const copia = img.cloneNode();
   copia.removeAttribute('id');
   Object.assign(copia.style, { position: 'fixed', left: caja.left + 'px', top: caja.top + 'px', width: caja.width + 'px',
-    height: caja.height + 'px', borderRadius: getComputedStyle(img).borderRadius, objectFit: 'cover', zIndex: 10, pointerEvents: 'none' });
+    height: caja.height + 'px', borderRadius: getComputedStyle(img).borderRadius, objectFit: 'cover', zIndex: 30, pointerEvents: 'none' });
   document.body.append(copia);
   setTimeout(() => copia.remove(), opciones.duration);
   const sale = -direccion * distancia, entra = direccion * distancia;
@@ -447,6 +486,7 @@ function vaciarReproductor() {
   audio.load();
   $('titulo').textContent = 'Nada sonando';
   $('caratula').hidden = true;
+  $('corazon').hidden = true;
   $('deLista').textContent = '';
   ampliar(false);
   $('play').classList.remove('sonando');
@@ -527,6 +567,12 @@ function fila(cancion) {
   }
   const tocarEsta = boton('', 'cancion', () => { origen = vista; orden = []; direccion = 1; cargar(cancion, true); });
   tocarEsta.append(...portadaYNombre(cancion));
+  if (cancion.favorita && vista !== 'fav') {
+    const marca = document.createElement('span');
+    marca.className = 'marca';
+    marca.textContent = '♥';
+    tocarEsta.append(marca);
+  }
   const mas = boton('⋯', 'quitar', () => abrirMenu(cancion));
   mas.setAttribute('aria-label', 'Opciones de ' + cancion.nombre);
   li.append(tocarEsta, mas);
@@ -536,7 +582,7 @@ function fila(cancion) {
 
 // Deslizar una canción a la derecha para quitarla (siempre pregunta antes).
 function deslizable(li, cancion) {
-  li.dataset.quitar = vista === null ? 'Quitar' : 'Sacar';
+  li.dataset.quitar = typeof vista === 'number' ? 'Sacar' : 'Quitar';
   let toque = null, arrastrada = false;
   li.addEventListener('pointerdown', e => {
     arrastrada = false;
@@ -572,25 +618,44 @@ function deslizable(li, cancion) {
 function irA(id) {
   $('buscar').value = '';
   vista = id;
+  if (typeof id === 'number') listaActual = id;
   eligiendo = false;
   pintar();
 }
 
+const ORDEN = ['favoritos', 'biblioteca', 'listas'];
+function irSeccion(nueva) {
+  const paso = ORDEN.indexOf(nueva) - ORDEN.indexOf(seccion);
+  seccion = nueva;
+  const lista_ = listas.some(l => l.id === listaActual) ? listaActual : listas[0]?.id ?? 'ninguna';
+  irA(nueva === 'favoritos' ? 'fav' : nueva === 'listas' ? lista_ : null);
+  scrollTo(0, 0);
+  if (paso && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    lista.animate([{ translate: Math.sign(paso) * 60 + 'px 0', opacity: 0 }, { translate: '0 0', opacity: 1 }], { duration: 300, easing: 'ease-out' });
+  }
+}
+
+function pintarSecciones() {
+  $('indicador').style.transform = `translateX(${ORDEN.indexOf(seccion) * 100}%)`;
+  for (const b of $('secciones').querySelectorAll('button')) b.classList.toggle('activa', b.dataset.s === seccion);
+}
+
 function pintarVistas() {
   const chip = (texto, id) => boton(texto, vista === id ? 'activa' : '', () => irA(id));
+  $('vista').hidden = seccion !== 'listas';
   $('vista').replaceChildren(
-    chip('Biblioteca · ' + canciones.length, null),
     ...listas.map(l => chip(l.nombre + ' · ' + cancionesDe(l.id).length, l.id)),
     boton('＋ Nueva lista', 'nueva', nuevaLista),
   );
 }
 
 function pintar() {
+  pintarSecciones();
   pintarVistas();
-  const enLista = vista !== null;
+  const enLista = typeof vista === 'number';
   document.querySelector('.acciones').hidden = !enLista;
   $('renombrar').hidden = $('borrarLista').hidden = !enLista;
-  $('importar').hidden = enLista;
+  $('importar').hidden = vista !== null;
   $('elegirDeBiblioteca').hidden = !enLista;
   $('elegirDeBiblioteca').textContent = eligiendo ? '✓ Listo' : '＋ Elegir canciones';
 
@@ -600,12 +665,36 @@ function pintar() {
   const visibles = todas.filter(c => simple(c.nombre).includes(busqueda));
   lista.replaceChildren(...visibles.map(fila));
   marcar();
-  aviso.textContent = visibles.length ? '' : todas.length ? 'No hay canciones con ese nombre.' : enLista && !eligiendo ? 'Esta lista está vacía.' : 'Aún no hay canciones.';
+  const vacio = vista === 'fav' ? 'Aún no tienes favoritos. Toca ⋯ en una canción, o el corazón mientras suena.'
+    : vista === 'ninguna' ? 'Aún no tienes listas. Crea una con «Nueva lista».'
+    : enLista && !eligiendo ? 'Esta lista está vacía.' : 'Aún no hay canciones.';
+  aviso.textContent = visibles.length ? '' : todas.length ? 'No hay canciones con ese nombre.' : vacio;
+}
+
+function pintarCorazon() {
+  const c = canciones.find(x => x.id === actualId);
+  $('corazon').hidden = !c;
+  $('corazon').classList.toggle('activa', !!c?.favorita);
+  $('corazon').setAttribute('aria-pressed', !!c?.favorita);
+}
+
+async function alternarFavorita(cancion) {
+  cancion.favorita = !cancion.favorita;
+  await guardarDatos(cancion, { favorita: cancion.favorita });
+  pintarCorazon();
+  pintar();
 }
 
 async function recargar() {
   canciones = await leer('canciones');
   listas = await leer('listas');
+  datos = new Map((await leer('datos')).map(d => [d.id, d]));
+  for (const c of canciones) {
+    const d = datos.get(c.id);
+    c.original ??= c.nombre;
+    if (d?.nombre) c.nombre = d.nombre;
+    c.favorita = !!d?.favorita;
+  }
   pintar();
   if (actualId === null && canciones.length) cargar(canciones[0], false);
   leerPortadas();
@@ -633,6 +722,9 @@ async function anadir(archivos) {
 // Menú de cada canción. Los botones actúan al tocarlos, para que el iPhone abra el teclado.
 function abrirMenu(cancion) {
   $('menuTitulo').textContent = cancion.nombre;
+  $('menuFavorito').textContent = cancion.favorita ? '♥ Quitar de favoritos' : '♡ Añadir a favoritos';
+  $('menuFavorito').onclick = () => { $('menu').close(); alternarFavorita(cancion); };
+  $('menuQuitar').hidden = vista === 'fav';
   $('menuQuitar').textContent = vista === null ? 'Quitar de la biblioteca' : 'Sacar de la lista';
   $('menuRenombrar').onclick = () => { $('menu').close(); renombrarCancion(cancion); };
   $('menuQuitar').onclick = () => { $('menu').close(); quitar(cancion); };
@@ -646,15 +738,18 @@ $('menu').onclick = e => { // tocar fuera o en Cancelar lo cierra
 async function renombrarCancion(cancion) {
   const nombre = await preguntar('Renombrar canción', 'Guardar', cancion.nombre);
   if (!nombre) return;
-  cancion.original ??= cancion.nombre; // para no duplicarla si se vuelve a importar el mismo archivo
   cancion.nombre = nombre;
-  await enAlmacen('canciones', 'readwrite', a => a.put(cancion));
+  await guardarDatos(cancion, { nombre });
   if (cancion.id === actualId) anunciar(cancion);
   pintar();
 }
 
 // En una lista solo se saca de la lista; en la biblioteca se borra del todo.
 async function quitar(cancion, confirmar) {
+  if (vista === 'fav') {
+    if (confirmar && !await preguntar(`¿Quitar "${cancion.nombre}" de favoritos?`, 'Quitar')) return;
+    return alternarFavorita(cancion);
+  }
   if (vista !== null) {
     const l = listas.find(x => x.id === vista);
     if (confirmar && !await preguntar(`¿Sacar "${cancion.nombre}" de la lista "${l.nombre}"?`, 'Sacar')) return;
@@ -664,6 +759,7 @@ async function quitar(cancion, confirmar) {
   }
   if (!await preguntar(`¿Quitar "${cancion.nombre}" de la biblioteca y de todas las listas?`, 'Quitar')) return;
   await enAlmacen('canciones', 'readwrite', a => a.delete(cancion.id));
+  await enAlmacen('datos', 'readwrite', a => a.delete(cancion.id));
   for (const l of listas.filter(x => x.ids.includes(cancion.id))) {
     l.ids = l.ids.filter(id => id !== cancion.id);
     await guardarLista(l);
@@ -675,7 +771,8 @@ async function quitar(cancion, confirmar) {
 async function nuevaLista() {
   const nombre = await preguntar('Nueva lista', 'Crear', '');
   if (!nombre) return;
-  vista = await guardarLista({ nombre, ids: [] });
+  vista = listaActual = await guardarLista({ nombre, ids: [] });
+  seccion = 'listas';
   eligiendo = canciones.length > 0;
   await recargar();
 }
@@ -694,8 +791,8 @@ $('borrarLista').onclick = async () => {
   if (!await preguntar(`¿Borrar la lista "${l.nombre}"? Las canciones siguen en la biblioteca.`, 'Borrar')) return;
   await enAlmacen('listas', 'readwrite', a => a.delete(l.id));
   if (origen === l.id) origen = null;
-  vista = null;
-  eligiendo = false;
+  listas = listas.filter(x => x.id !== l.id);
+  irSeccion('listas');
   await recargar();
 };
 
@@ -756,6 +853,27 @@ function soltar(e) {
 panel.addEventListener('pointerup', soltar);
 panel.addEventListener('pointercancel', soltar);
 $('caratula').draggable = false;
+
+$('corazon').onclick = e => {
+  e.stopPropagation(); // que no abra la pantalla grande
+  const c = canciones.find(x => x.id === actualId);
+  if (c) alternarFavorita(c);
+};
+
+// Selector de abajo: tocar una sección o deslizar el dedo por encima.
+const barra = $('secciones');
+const bajoElDedo = e => {
+  const caja = barra.getBoundingClientRect();
+  const i = Math.max(0, Math.min(2, Math.floor((e.clientX - caja.left) / caja.width * 3)));
+  if (ORDEN[i] !== seccion) irSeccion(ORDEN[i]);
+};
+barra.addEventListener('pointerdown', e => { barra.setPointerCapture(e.pointerId); bajoElDedo(e); });
+barra.addEventListener('pointermove', e => { if (barra.hasPointerCapture(e.pointerId)) bajoElDedo(e); });
+for (const b of barra.querySelectorAll('button')) b.onclick = () => { if (b.dataset.s !== seccion) irSeccion(b.dataset.s); };
+
+audio.addEventListener('error', () => {
+  if (actualId !== null) aviso.textContent = 'No se pudo reproducir esta canción. Quítala y vuelve a añadirla.';
+});
 
 $('buscar').oninput = pintar;
 $('buscar').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); }; // esconde el teclado
