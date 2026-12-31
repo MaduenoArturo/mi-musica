@@ -5,87 +5,86 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nocta">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Nocta</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icono-180.png">
-<meta name="theme-color" content="#faf6f8">
+<meta name="theme-color" content="#22223b">
 <style>
-  :root { --fondo: #faf6f8; --texto: #22223b; --suave: #6e6888; --tenue: #9a93b0; --lavanda: #7c4dff; --rosa: #f0568c;
+  :root { --noche: #22223b; --pizarra: #4a4e69; --malva: #a898e0; --rosa: #c9a4ff; --crema: #fbf8ff; --suave: #c6bbee;
           --rebote: cubic-bezier(.2, .9, .3, 1.2); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
-  html { background: var(--fondo); }
-  body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 600px; min-height: 100vh; color: var(--texto);
-         background: radial-gradient(120% 340px at 90% 0, #ff9ec455, transparent), radial-gradient(110% 420px at 0 0, #a98bff66, transparent);
+  html { background: var(--noche); }
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 600px; min-height: 100vh; color: var(--crema);
+         background: radial-gradient(120% 320px at 85% 0, #9d7bff55, transparent), radial-gradient(100% 380px at 0 0, #4a4e69aa, transparent);
          background-repeat: no-repeat;
          padding: calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 220px); }
   h1 { display: flex; align-items: center; gap: 12px; font-size: 32px; letter-spacing: -1px; margin: 0 0 20px; }
   h1 img { width: 40px; height: 40px; border-radius: 12px; }
-  button, .principal { font: inherit; font-weight: 600; border: 0; color: var(--texto); background: none; cursor: pointer;
+  button, .principal { font: inherit; font-weight: 600; border: 0; color: var(--crema); background: none; cursor: pointer;
                        transition: transform .15s, opacity .15s, background-color .25s; }
   button:active, .principal:active { transform: scale(.93); opacity: .8; }
 
   #vista { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px 4px; }
-  #vista button { flex: none; padding: 9px 18px; border-radius: 99px; background: #fff; border: 1px solid #22223b12; font-size: 15px; }
-  #vista button.activa { background: var(--texto); color: #fff; }
-  #vista button.nueva { background: none; border: 1px dashed #7c4dff88; color: var(--lavanda); }
+  #vista button { flex: none; padding: 9px 18px; border-radius: 99px; background: #4a4e6966; border: 1px solid #fbf8ff14; font-size: 15px; }
+  #vista button.activa { background: var(--crema); color: var(--noche); }
+  #vista button.nueva { background: none; border: 1px dashed #c9a4ff88; color: var(--rosa); }
 
   .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 18px 0 12px; }
   .principal { display: inline-block; padding: 12px 18px; border-radius: 16px; font-size: 16px; margin-right: auto;
-               background: linear-gradient(135deg, var(--lavanda), var(--rosa)); color: #fff; box-shadow: 0 8px 20px #b052e655; }
+               background: linear-gradient(135deg, #c9a4ff, #ff9ed2); color: var(--noche); box-shadow: 0 8px 20px #c9a4ff33; }
   .enlace { padding: 10px 6px; font-size: 14px; color: var(--suave); }
 
   #aviso { text-align: center; color: var(--suave); margin: 32px 0; }
   #aviso:empty { display: none; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
   li { display: flex; align-items: center; border-radius: 18px; border: 1px solid transparent; transition: background-color .3s; }
-  li.actual { background: #fff; box-shadow: 0 6px 18px #7c4dff22; }
+  li.actual { background: #4a4e6988; border-color: #c9a4ff40; }
   .cancion { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 8px; text-align: left; font-size: 16px; }
   .cancion:active { transform: scale(.98); }
   .portada { flex: none; width: 50px; height: 50px; border-radius: 14px; display: grid; place-items: center; font-size: 20px;
-             color: #fff; background: linear-gradient(135deg, var(--a), var(--b)); background-size: cover; background-position: center; }
+             color: var(--crema); background: linear-gradient(135deg, var(--a), var(--b)); background-size: cover; background-position: center; }
   .nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  li.actual .nombre { color: var(--lavanda); }
-  .quitar { flex: none; width: 44px; height: 44px; color: var(--tenue); font-size: 15px; }
+  li.actual .nombre { color: var(--rosa); }
+  .quitar { flex: none; width: 44px; height: 44px; color: var(--malva); font-size: 15px; }
   li label.cancion { cursor: pointer; }
-  li input { margin-left: auto; flex: none; width: 24px; height: 24px; accent-color: var(--lavanda); }
+  li input { margin-left: auto; flex: none; width: 24px; height: 24px; accent-color: var(--rosa); }
 
   .reproductor { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 10px); max-width: 580px;
-                 margin: 0 auto; padding: 14px 18px 10px; border-radius: 28px; background: #ffffffe8; border: 1px solid #22223b10;
-                 -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 12px 40px #4b2a8a33; }
+                 margin: 0 auto; padding: 14px 18px 10px; border-radius: 28px; background: #3a3c57e6; border: 1px solid #fbf8ff1f;
+                 -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 12px 40px #0008; }
   .sonando-ahora { display: flex; align-items: center; gap: 12px; cursor: pointer; }
   #caratula { flex: none; width: 48px; height: 48px; border-radius: 14px; object-fit: cover; }
   #titulo { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #cerrar, #deLista { display: none; }
   #progreso { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 6px 0 0; background: none; --avance: 0%; }
-  #progreso::-webkit-slider-runnable-track { height: 5px; border-radius: 9px; background: linear-gradient(90deg, var(--lavanda) var(--avance), #22223b1c var(--avance)); }
-  #progreso::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4.5px; border-radius: 50%; background: var(--lavanda); }
+  #progreso::-webkit-slider-runnable-track { height: 5px; border-radius: 9px; background: linear-gradient(90deg, var(--rosa) var(--avance), #fbf8ff28 var(--avance)); }
+  #progreso::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -4.5px; border-radius: 50%; background: var(--crema); }
   .tiempos { display: flex; justify-content: space-between; font-size: 12px; color: var(--suave); font-variant-numeric: tabular-nums; }
   .controles { display: flex; justify-content: space-between; align-items: center; }
   .controles button { width: 52px; height: 52px; display: grid; place-items: center; padding: 0; }
   .controles svg { width: 28px; height: 28px; fill: currentColor; }
-  .controles .modo { color: var(--tenue); position: relative; }
+  .controles .modo { color: var(--malva); position: relative; }
   .controles .modo svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .controles .modo.activo { color: var(--lavanda); }
+  .controles .modo.activo { color: var(--rosa); }
   #repetir.una::after { content: '1'; position: absolute; top: 6px; right: 8px; font-size: 12px; font-weight: 700; }
-  #play { width: 62px; height: 62px; border-radius: 50%; background: linear-gradient(135deg, var(--lavanda), var(--rosa)); color: #fff; box-shadow: 0 8px 24px #b052e666; }
+  #play { width: 62px; height: 62px; border-radius: 50%; background: var(--crema); color: var(--noche); box-shadow: 0 8px 24px #fbf8ff33; }
   #play .pausa, #play.sonando .tocar { display: none; }
   #play.sonando .pausa { display: block; }
 
   body.ampliado { overflow: hidden; }
   .reproductor.grande { top: 0; bottom: 0; left: 0; right: 0; max-width: 600px; border: 0; border-radius: 0; overflow-y: auto;
-    display: flex; flex-direction: column; justify-content: center; gap: 4px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
-    background: radial-gradient(110% 55% at 80% 10%, #ff9ec466, transparent), linear-gradient(180deg, #ded2ff, var(--fondo) 72%);
-    overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+    display: flex; flex-direction: column; justify-content: center; gap: 4px; box-shadow: none; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: radial-gradient(110% 60% at 50% 20%, #9d7bff66, transparent), linear-gradient(180deg, var(--pizarra), var(--noche) 70%);
     padding: calc(env(safe-area-inset-top) + 56px) 30px calc(env(safe-area-inset-bottom) + 24px); }
   .grande #cerrar { display: grid; place-items: center; position: absolute; top: calc(env(safe-area-inset-top) + 8px); left: 14px; width: 48px; height: 48px; }
   .grande .sonando-ahora { flex-direction: column; gap: 6px; cursor: default; margin-bottom: 18px; }
-  .grande #caratula { width: min(100%, 360px, 45vh); height: auto; aspect-ratio: 1; border-radius: 32px; box-shadow: 0 24px 50px #4b2a8a40;
+  .grande #caratula { width: min(100%, 360px, 45vh); height: auto; aspect-ratio: 1; border-radius: 32px; box-shadow: 0 24px 60px #0009;
     margin-bottom: 26px; transition: transform .5s var(--rebote); transform: scale(.88); }
   .grande.tocando #caratula { transform: scale(1); }
   .grande #titulo { flex: none; width: 100%; text-align: center; font-size: 23px; letter-spacing: -.3px; white-space: normal; overflow-wrap: anywhere; }
-  .grande #deLista { display: block; color: var(--lavanda); font-weight: 600; }
+  .grande #deLista { display: block; color: var(--rosa); }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -254,7 +253,7 @@ async function leerPortadas() {
 }
 
 // Colores de las canciones sin portada: tonos de la paleta, siempre los mismos para cada canción.
-const paleta = [['#b197fc', '#7c4dff'], ['#ff9ec4', '#f0568c'], ['#8ec5ff', '#5b6ef5'], ['#ffb99a', '#ff6b81'], ['#d8a4ff', '#f062c0'], ['#6fe0cf', '#4a90f0']];
+const paleta = [['#c4a1ff', '#8b5cf6'], ['#ff9ed2', '#e0529c'], ['#93c5ff', '#6366f1'], ['#ffb3a1', '#f2607d'], ['#e2a6ff', '#c24fd8'], ['#80e5d5', '#4b8ef0']];
 const tonos = id => paleta[id % paleta.length];
 
 // La misma imagen en grande, para el reproductor y la pantalla bloqueada.
