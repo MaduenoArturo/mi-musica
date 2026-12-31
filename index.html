@@ -538,17 +538,25 @@ function pintarProgreso() {
   $('duracion').textContent = reloj(total);
 }
 
-if ('mediaSession' in navigator) {
+// Botones de la pantalla bloqueada: anterior y siguiente en vez de saltar 10 segundos.
+// El iPhone pone los de 10 segundos si no se registran otra vez cuando ya está sonando.
+function ponerControles() {
+  if (!('mediaSession' in navigator)) return;
   const acciones = {
     play: tocar,
     pause: () => audio.pause(),
     previoustrack: () => mover(-1),
     nexttrack: () => mover(1),
+    seekbackward: null,
+    seekforward: null,
+    seekto: e => { audio.currentTime = e.seekTime; },
   };
-  for (const [nombre, accion] of Object.entries(acciones)) navigator.mediaSession.setActionHandler(nombre, accion);
+  for (const [nombre, accion] of Object.entries(acciones)) {
+    try { navigator.mediaSession.setActionHandler(nombre, accion); } catch {} // no todos existen en todos
+  }
 }
-
-addEventListener('unhandledrejection', e => { aviso.textContent = `Algo falló: ${e.reason?.name || e.reason}`; });
+ponerControles();
+audio.addEventListener('playing', ponerControles);
 
 // Instalación: guardar la app para usarla sin internet y pedir que no se borren las canciones.
 // Solo funciona con https (la versión publicada) o en localhost.
