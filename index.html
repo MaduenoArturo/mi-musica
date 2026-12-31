@@ -245,7 +245,7 @@
     padding: 11px 18px; border-radius: 99px; background: var(--crema); color: var(--noche); font-size: 14px; font-weight: 600;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 10px 30px #0008; pointer-events: none; opacity: 0; transition: opacity .25s; }
   #nota.visible { opacity: 1; }
-  #yt input { width: 100%; margin-top: 10px; padding: 13px 16px; border-radius: 16px; border: 1px solid #fbf8ff1f; background: var(--noche);
+  #yt input, #yt select { width: 100%; margin-top: 10px; padding: 13px 16px; border-radius: 16px; border: 1px solid #fbf8ff1f; background: var(--noche);
     font: inherit; font-size: 16px; color: var(--crema); }
   #yt button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 16px; background: #fbf8ff14; }
   #yt #ytBajar { background: linear-gradient(135deg, var(--rosa), var(--fuerte)); color: var(--noche); }
@@ -295,6 +295,8 @@
     <button id="traer" type="button" hidden></button>
     <div id="ytPedir">
       <input id="ytEnlace" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega el enlace" aria-label="Enlace de YouTube">
+      <select id="ytDestino" aria-label="Guardar en la lista"></select>
+      <input id="ytNueva" type="text" maxlength="120" autocomplete="off" placeholder="Nombre de la lista nueva" aria-label="Nombre de la lista nueva" hidden>
       <button id="ytBajar" type="button">Descargar</button>
     </div>
     <button id="actualizar" type="button" hidden>↻ Buscar canciones enviadas</button>
@@ -1163,6 +1165,7 @@ function pintar() {
   if (moviendo) return;
   pintarSecciones();
   pintarVistas();
+  pintarDestino();
   const enLista = typeof vista === 'number';
   document.querySelector('.acciones').hidden = !enLista;
   $('renombrar').hidden = $('portadaLista').hidden = $('borrarLista').hidden = !enLista;
@@ -1497,12 +1500,51 @@ function pintarTraer() {
   $('traer').textContent = trayendo ? 'Trayendo… No cierres la app.' : n === 1 ? '📥 Traer 1 canción del PC' : `📥 Traer ${n} canciones del PC`;
 }
 
+// Elegir a qué lista va lo que se descarga.
+const NUEVA = '\n';
+let destinos = {}; // canción en la bandeja -> nombre de la lista elegida en el PC
+
+function pintarDestino() {
+  const elegida = $('ytDestino').value;
+  $('ytDestino').replaceChildren(new Option('Sin lista (solo biblioteca)', ''), ...listas.map(l => new Option('Lista: ' + l.nombre, l.nombre)), new Option('＋ Nueva lista…', NUEVA));
+  $('ytDestino').value = [...$('ytDestino').options].some(o => o.value === elegida) ? elegida : '';
+  $('ytNueva').hidden = $('ytDestino').value !== NUEVA;
+}
+$('ytDestino').onchange = () => {
+  $('ytNueva').hidden = $('ytDestino').value !== NUEVA;
+  if (!$('ytNueva').hidden) $('ytNueva').focus();
+};
+
+const guardada = nombre => canciones.find(c => (c.original ?? c.nombre) === nombre);
+
+// Mete la canción en la lista con ese nombre; si no existe, la crea.
+async function ponerEnLista(cancion, nombreLista) {
+  let l = listas.find(x => x.nombre === nombreLista);
+  if (!l) {
+    l = { nombre: nombreLista, ids: [] };
+    l.id = await guardarLista({ ...l });
+    listas.push(l);
+  }
+  if (!l.ids.includes(cancion.id)) {
+    l.ids.push(cancion.id);
+    await guardarLista(l);
+  }
+  pintar();
+}
+
 async function mirarBandeja() {
   if (!enIPhone || !servidorYT || trayendo) return false;
   let responde = false;
   try {
     const r = await fetch(servidorYT + '/bandeja', { signal: AbortSignal.timeout(8000) });
-    if (r.ok) { esperando = (await r.json()).canciones; responde = true; }
+    if (r.ok) {
+      const bandeja = await r.json();
+      esperando = bandeja.canciones;
+      destinos = bandeja.destinos || {};
+      responde = true;
+      // Le cuenta al PC qué listas hay, para poder elegirlas allí.
+      fetch(servidorYT + '/listas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombres: listas.map(l => l.nombre) }) }).catch(() => {});
+    }
   } catch {
     esperando = []; // PC apagado: no se muestra nada
   }
@@ -1532,7 +1574,9 @@ async function traer() {
       await anadir([archivo]);
       // Solo se borra del PC si de verdad quedó guardada aquí.
       const sinExtension = nombre.replace(/\.[^.]+$/, '');
-      if (!canciones.some(c => (c.original ?? c.nombre) === sinExtension)) continue;
+      const nueva = guardada(sinExtension);
+      if (!nueva) continue;
+      if (destinos[nombre]) await ponerEnLista(nueva, destinos[nombre]);
       traidas++;
       await fetch(servidorYT + '/bandeja/recibida', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre }) });
     } catch (e) {
@@ -1573,6 +1617,8 @@ async function comprobarPC() {
 async function descargarYT() {
   const url = $('ytEnlace').value.trim();
   if (!url) return estadoYT('Pega primero un enlace.', 'mal');
+  const lista = $('ytDestino').value === NUEVA ? $('ytNueva').value.trim() : $('ytDestino').value;
+  if ($('ytDestino').value === NUEVA && !lista) return estadoYT('Escribe el nombre de la lista nueva.', 'mal');
   descargando = true;
   estadoYT('Descargando en tu PC… No cierres la app.');
   let mensaje, tipo = 'mal';
@@ -1590,7 +1636,17 @@ async function descargarYT() {
     if (canciones.length > antes) [mensaje, tipo] = ['✓ Guardada: ' + sinExtension, 'bien'];
     else if (canciones.some(c => (c.original ?? c.nombre) === sinExtension)) [mensaje, tipo] = ['Esa canción ya estaba en tu biblioteca.', 'bien'];
     else mensaje = '✕ Se descargó, pero no se pudo guardar. Puede que falte espacio.';
-    if (tipo === 'bien') $('ytEnlace').value = '';
+    if (tipo === 'bien') {
+      $('ytEnlace').value = '';
+      const nueva = guardada(sinExtension);
+      if (lista && nueva) {
+        await ponerEnLista(nueva, lista);
+        mensaje += ' · en «' + lista + '»';
+        $('ytDestino').value = lista;
+        $('ytNueva').value = '';
+        $('ytNueva').hidden = true;
+      }
+    }
   } catch (e) {
     // TypeError o tiempo agotado: la conexión se cortó. Lo demás es un mensaje del PC.
     mensaje = '✕ ' + (e.name === 'Error' && e.message ? e.message : 'Se cortó la conexión con tu PC. Revisa que siga encendido y vuelve a intentarlo.');
@@ -1919,7 +1975,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 navigator.storage?.persist?.();
 
 mirarBandeja();
-recargar().catch(() => { aviso.textContent = 'Este navegador no deja guardar canciones (¿pestaña privada?).'; });
+// La app abre en Listas.
+recargar().then(() => irSeccion('listas')).catch(() => { aviso.textContent = 'Este navegador no deja guardar canciones (¿pestaña privada?).'; });
 </script>
 </body>
 </html>

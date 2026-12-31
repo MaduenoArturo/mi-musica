@@ -12,7 +12,7 @@
   body { font-family: system-ui, sans-serif; color: #fbf8ff; max-width: 620px; margin: 0 auto; padding: 28px 18px 48px; }
   h1 { display: flex; align-items: center; gap: 12px; font-size: 28px; margin: 0 0 20px; }
   h1 img { width: 40px; height: 40px; border-radius: 12px; }
-  input { width: 100%; padding: 14px 16px; border-radius: 16px; border: 1px solid #fbf8ff1f; background: #34325a; color: inherit; font: inherit; }
+  input, select { width: 100%; padding: 14px 16px; border-radius: 16px; border: 1px solid #fbf8ff1f; background: #34325a; color: inherit; font: inherit; }
   button { font: inherit; font-weight: 600; border: 0; border-radius: 16px; padding: 13px 18px; cursor: pointer; color: inherit; background: #fbf8ff14; }
   button:disabled { opacity: .4; cursor: default; }
   button.principal { background: linear-gradient(135deg, #c9a4ff, #ff9ed2); color: #22223b; }
@@ -40,6 +40,10 @@
 
 <div class="fila"><input id="enlace" type="text" placeholder="Pega un enlace de YouTube o de una playlist" aria-label="Enlace"></div>
 <div class="fila">
+  <select id="destino" aria-label="Lista del iPhone"></select>
+  <input id="nueva" type="text" maxlength="120" placeholder="Nombre de la lista nueva" aria-label="Nombre de la lista nueva" hidden>
+</div>
+<div class="fila">
   <button id="enviar" class="principal" type="button" disabled>Enviar</button>
   <button id="enviarLista" type="button" hidden>Enviar toda la playlist</button>
   <button id="detener" type="button" hidden>Detener</button>
@@ -61,6 +65,23 @@ function mostrar(id, mensaje, tipo = '') {
   $(id).className = 'estado ' + tipo;
   $(id).hidden = false;
 }
+
+// Las listas las manda el iPhone; aquí solo se elige o se escribe una nueva.
+const NUEVA = '\n';
+let listas = null;
+function pintarListas(nombres) {
+  if (JSON.stringify(nombres) === JSON.stringify(listas)) return;
+  listas = nombres;
+  const elegida = $('destino').value;
+  $('destino').replaceChildren(new Option('Sin lista (solo biblioteca)', ''), ...nombres.map(n => new Option('Lista: ' + n, n)), new Option('＋ Nueva lista…', NUEVA));
+  $('destino').value = [...$('destino').options].some(o => o.value === elegida) ? elegida : '';
+}
+const listaElegida = () => $('destino').value === NUEVA ? $('nueva').value.trim() : $('destino').value;
+$('destino').onchange = () => {
+  $('nueva').hidden = $('destino').value !== NUEVA;
+  if (!$('nueva').hidden) $('nueva').focus();
+};
+pintarListas([]);
 
 // Una playlist tiene «list=» en el enlace; si además trae «v=», también es un video suelto.
 function partes(texto) {
@@ -104,6 +125,7 @@ async function comprobar() {
     await pedir('/estado', null, 8000);
     listo = true;
     mostrar('conexion', '✓ Todo correcto: tu PC está listo.', 'bien');
+    pintarListas((await pedir('/listas', null, 8000)).listas);
     const n = (await pedir('/bandeja', null, 8000)).canciones.length;
     $('bandeja').textContent = !n ? 'La bandeja está vacía.' : n === 1 ? '1 canción esperando al iPhone.' : n + ' canciones esperando al iPhone.';
   } catch {
@@ -115,7 +137,7 @@ async function comprobar() {
 }
 
 // Las manda de una en una, para ver el avance y que un fallo no detenga las demás.
-async function mandar(videos) {
+async function mandar(videos, lista) {
   let bien = 0;
   const filas = videos.map(v => {
     const li = document.createElement('li');
@@ -130,7 +152,7 @@ async function mandar(videos) {
     filas[i].estado.textContent = 'Descargando…';
     mostrar('resumen', `Enviando ${i + 1} de ${videos.length}. Deja esta pestaña abierta.`);
     try {
-      const { nombre } = await pedir('/enviar', { url: v.url });
+      const { nombre } = await pedir('/enviar', { url: v.url, lista });
       filas[i].nombre.textContent = nombre.replace(/\.mp3$/i, '');
       filas[i].estado.textContent = '✓ Lista';
       bien++;
@@ -144,6 +166,8 @@ async function mandar(videos) {
 
 async function enviar(todaLaLista) {
   const url = $('enlace').value.trim();
+  const lista = listaElegida();
+  if ($('destino').value === NUEVA && !lista) return mostrar('resumen', 'Escribe el nombre de la lista nueva.', 'mal');
   enviando = true;
   parar = false;
   pintarBotones();
@@ -157,7 +181,7 @@ async function enviar(todaLaLista) {
       videos = respuesta.videos;
       if (videos.length === respuesta.maximo) aviso = ` (solo las primeras ${respuesta.maximo})`;
     }
-    const bien = await mandar(videos);
+    const bien = await mandar(videos, lista);
     if (bien) [mensaje, tipo] = [`✓ ${bien} de ${videos.length} listas para tu iPhone${aviso}. En el iPhone, ve a Ajustes y toca «Traer».`, 'bien'];
     else mensaje = '✕ No se envió ninguna. Pasa el ratón sobre una para ver el motivo.';
     if (bien === videos.length) $('enlace').value = '';
