@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Música">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Mi Música</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<meta name="theme-color" content="#0d0b14">
+<style>
+  :root { --fondo: #0d0b14; --tarjeta: #1a1726; --texto: #f4f2fa; --suave: #9a94ad; --acento: #a78bfa; --acento2: #ec4899; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0 auto; max-width: 600px; min-height: 100vh;
+         color: var(--texto); background: var(--fondo) linear-gradient(180deg, #2a1d4d 0, var(--fondo) 280px) no-repeat;
+         padding: calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 210px); }
+  html { background: var(--fondo); }
+  h1 { font-size: 34px; letter-spacing: -.5px; margin: 0 0 16px; }
+  button, .principal { font: inherit; font-weight: 600; border: 0; color: var(--texto); background: none; cursor: pointer; }
+  button:active, .principal:active { opacity: .6; }
+
+  #vista { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px 4px; }
+  #vista button { flex: none; padding: 9px 16px; border-radius: 99px; background: #ffffff14; font-size: 15px; }
+  #vista button.activa { background: var(--texto); color: var(--fondo); }
+  #vista button.nueva { background: none; border: 1px dashed #ffffff55; }
+
+  .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 16px 0 8px; }
+  .principal { display: inline-block; padding: 12px 16px; border-radius: 99px; font-size: 16px; margin-right: auto;
+               background: linear-gradient(135deg, var(--acento), var(--acento2)); color: #fff; }
+  .enlace { padding: 10px 6px; font-size: 14px; color: var(--suave); }
+
+  #aviso { text-align: center; color: var(--suave); margin: 32px 0; }
+  #aviso:empty { display: none; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; border-radius: 14px; }
+  li.actual { background: var(--tarjeta); }
+  .cancion { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px; text-align: left; font-size: 16px; }
+  .portada { flex: none; width: 46px; height: 46px; border-radius: 10px; display: grid; place-items: center; font-size: 20px;
+             color: #fff; background: linear-gradient(135deg, hsl(var(--tono) 70% 55%), hsl(calc(var(--tono) + 50) 70% 40%)); }
+  .nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  li.actual .nombre { color: var(--acento); }
+  .quitar { flex: none; width: 44px; height: 44px; color: var(--suave); font-size: 16px; }
+  li label.cancion { cursor: pointer; }
+  li input { margin-left: auto; flex: none; width: 24px; height: 24px; accent-color: var(--acento); }
+
+  .reproductor { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); max-width: 584px;
+                 margin: 0 auto; padding: 14px 16px 10px; border-radius: 24px; background: #221e32ee;
+                 -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: 0 8px 32px #0009; }
+  .portada { background-size: cover; background-position: center; }
+  .sonando-ahora { display: flex; align-items: center; gap: 12px; }
+  #caratula { flex: none; width: 48px; height: 48px; border-radius: 10px; object-fit: cover; }
+  .sonando-ahora #titulo { flex: 1; min-width: 0; text-align: left; }
+  #titulo { font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #progreso { width: 100%; margin: 10px 0 2px; accent-color: var(--acento); }
+  .tiempos { display: flex; justify-content: space-between; font-size: 12px; color: var(--suave); font-variant-numeric: tabular-nums; }
+  .controles { display: flex; justify-content: space-between; align-items: center; }
+  .controles button { width: 52px; height: 52px; display: grid; place-items: center; padding: 0; }
+  .controles svg { width: 28px; height: 28px; fill: currentColor; }
+  #play { width: 60px; height: 60px; border-radius: 50%; background: var(--texto); color: var(--fondo); }
+  .controles .modo { color: var(--suave); position: relative; }
+  .controles .modo svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .controles .modo.activo { color: var(--acento); }
+  #repetir.una::after { content: '1'; position: absolute; top: 6px; right: 8px; font-size: 12px; font-weight: 700; }
+  #play .pausa, #play.sonando .tocar { display: none; }
+  #play.sonando .pausa { display: block; }
+</style>
+</head>
+<body>
+<h1>Mi Música</h1>
+<nav id="vista" aria-label="Biblioteca y listas"></nav>
+
+<div class="acciones">
+  <!-- Solo extensiones de audio: así el iPhone no trata el botón como de fotos o video -->
+  <label id="importar" class="principal">＋ Añadir canciones
+    <input id="archivos" type="file" accept=".mp3,.m4a,.wav,.aac,.flac" multiple hidden>
+  </label>
+  <button id="elegirDeBiblioteca" class="principal">Elegir canciones</button>
+  <button id="renombrar" class="enlace">Renombrar</button>
+  <button id="borrarLista" class="enlace">Borrar lista</button>
+</div>
+<p id="aviso" role="status"></p>
+<ul id="lista"></ul>
+
+<footer class="reproductor">
+  <audio id="audio" playsinline></audio>
+  <div class="sonando-ahora">
+    <img id="caratula" alt="" hidden>
+    <div id="titulo">Nada sonando</div>
+  </div>
+  <input id="progreso" type="range" min="0" max="1000" value="0" aria-label="Avance de la canción">
+  <div class="tiempos"><span id="transcurrido">0:00</span><span id="duracion">0:00</span></div>
+  <div class="controles">
+    <button id="aleatorio" class="modo" aria-label="Aleatorio"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+    <button id="anterior" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button id="play" aria-label="Reproducir o pausar">
+      <svg class="tocar" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+      <svg class="pausa" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+    </button>
+    <button id="siguiente" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5l11 7-11 7z"/></svg></button>
+    <button id="repetir" class="modo"><svg viewBox="0 0 24 24"><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></svg></button>
+  </div>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const audio = $('audio');
+const lista = $('lista');
+const aviso = $('aviso');
+let canciones = [];   // biblioteca guardada
+let listas = [];      // { id, nombre, ids: [id de canción] }
+let vista = null;     // lo que se ve: null = biblioteca, o id de una lista
+let eligiendo = false;
+let origen = null;    // de dónde suena: null = biblioteca, o id de una lista
+let actualId = null;  // canción cargada
+let urlActual = null;
+let aleatorio = localStorage.getItem('aleatorio') === 'si';
+let repetir = localStorage.getItem('repetir') || 'todo'; // 'todo' (la lista), 'una' o 'no'
+let orden = [];       // ids en el orden mezclado, cuando aleatorio está activo
+
+if (navigator.audioSession) navigator.audioSession.type = 'playback';
+
+// --- Almacén: todo se guarda en la base de datos del navegador (IndexedDB) ---
+// Canciones y listas van en bases separadas: así, añadir las listas no obliga a actualizar
+// la base de canciones (una actualización se queda colgada si hay otra pestaña antigua abierta).
+function abrir(base, almacen) {
+  return new Promise((ok, mal) => {
+    const pedido = indexedDB.open(base); // sin número: abre la versión que ya exista
+    pedido.onupgradeneeded = () => pedido.result.createObjectStore(almacen, { keyPath: 'id', autoIncrement: true });
+    pedido.onsuccess = () => ok(pedido.result);
+    pedido.onerror = () => mal(pedido.error);
+  });
+}
+const bases = {
+  canciones: abrir('mi-musica', 'canciones'),
+  listas: abrir('mi-musica-listas', 'listas'),
+};
+
+async function enAlmacen(nombre, modo, operacion) {
+  const db = await bases[nombre];
+  return new Promise((ok, mal) => {
+    const transaccion = db.transaction(nombre, modo);
+    const pedido = operacion(transaccion.objectStore(nombre));
+    transaccion.oncomplete = () => ok(pedido.result);
+    transaccion.onabort = () => mal(transaccion.error);
+  });
+}
+
+const leer = nombre => enAlmacen(nombre, 'readonly', a => a.getAll());
+const guardarLista = l => enAlmacen('listas', 'readwrite', a => a.put(l));
+
+// --- Portadas: la imagen que traen dentro muchos archivos MP3 y M4A ---
+const portadas = new Map(); // id de canción -> dirección de su imagen (o null si no trae)
+
+const bytes = async (blob, desde, hasta) => new Uint8Array(await blob.slice(desde, hasta).arrayBuffer());
+const numero = (b, i, n, base = 256) => { let v = 0; for (let k = 0; k < n; k++) v = v * base + b[i + k]; return v; };
+const letras = (b, i, n) => String.fromCharCode(...b.subarray(i, i + n));
+const quitarRelleno = b => b.filter((x, i) => !(x === 0 && b[i - 1] === 0xff));
+
+function imagen(b) {
+  const tipo = b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : null;
+  return tipo && new Blob([b], { type: tipo });
+}
+
+// MP3: etiqueta ID3, marco APIC (PIC en la versión antigua).
+async function portadaID3(blob) {
+  const cabecera = await bytes(blob, 0, 10);
+  if (letras(cabecera, 0, 3) !== 'ID3') return null;
+  const version = cabecera[3];
+  let b = await bytes(blob, 10, 10 + numero(cabecera, 6, 4, 128));
+  if (version < 4 && cabecera[5] & 0x80) b = quitarRelleno(b);
+  let i = 0;
+  if (version > 2 && cabecera[5] & 0x40) i = version === 3 ? 4 + numero(b, 0, 4) : numero(b, 0, 4, 128);
+  const largoId = version === 2 ? 3 : 4;
+  const largoCabecera = version === 2 ? 6 : 10;
+  while (i + largoCabecera <= b.length && b[i]) {
+    const id = letras(b, i, largoId);
+    const tam = numero(b, i + largoId, largoId, version === 4 ? 128 : 256);
+    if (id === 'APIC' || id === 'PIC') {
+      let d = b.subarray(i + largoCabecera, i + largoCabecera + tam);
+      if (version === 4) {
+        if (b[i + 9] & 0x01) d = d.subarray(4);
+        if (b[i + 9] & 0x02 || cabecera[5] & 0x80) d = quitarRelleno(d);
+      }
+      const ancho = d[0] === 1 || d[0] === 2 ? 2 : 1; // texto en UTF-16 o no
+      let j = id === 'PIC' ? 4 : d.indexOf(0, 1) + 1;
+      j++; // tipo de imagen
+      while (j < d.length && !(d[j] === 0 && (ancho === 1 || d[j + 1] === 0))) j += ancho;
+      return imagen(d.subarray(j + ancho));
+    }
+    i += largoCabecera + tam;
+  }
+  return null;
+}
+
+// M4A: moov > udta > meta > ilst > covr > data
+async function portadaMP4(blob) {
+  const camino = ['moov', 'udta', 'meta', 'ilst', 'covr', 'data'];
+  let desde = 0, hasta = blob.size, nivel = 0;
+  while (desde + 8 <= hasta) {
+    const c = await bytes(blob, desde, desde + 16);
+    let tam = numero(c, 0, 4), inicio = 8;
+    if (tam === 1) { tam = numero(c, 8, 8); inicio = 16; }
+    if (tam === 0) tam = hasta - desde;
+    if (tam < inicio) return null;
+    if (letras(c, 4, 4) !== camino[nivel]) { desde += tam; continue; }
+    hasta = desde + tam;
+    desde += inicio + (camino[nivel] === 'meta' ? 4 : 0);
+    if (++nivel === camino.length) return imagen(await bytes(blob, desde + 8, hasta));
+  }
+  return null;
+}
+
+async function leerPortadas() {
+  for (const c of canciones) {
+    if (portadas.has(c.id)) continue;
+    let foto = null;
+    try {
+      foto = await portadaID3(c.archivo) || await portadaMP4(c.archivo);
+    } catch (e) {
+      console.warn('Portada ilegible:', c.nombre, e?.name);
+    }
+    portadas.set(c.id, foto ? URL.createObjectURL(foto) : null);
+    if (foto) {
+      pintar();
+      if (c.id === actualId) anunciar(c);
+    }
+  }
+}
+
+// Imagen para las canciones que no traen portada.
+const portadaPropia = (() => {
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lienzo.height = 512;
+  const g = lienzo.getContext('2d');
+  const degradado = g.createLinearGradient(0, 0, 512, 512);
+  degradado.addColorStop(0, '#a78bfa');
+  degradado.addColorStop(1, '#ec4899');
+  g.fillStyle = degradado;
+  g.fillRect(0, 0, 512, 512);
+  g.fillStyle = '#fff';
+  g.font = '260px -apple-system, system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('♪', 256, 270);
+  return lienzo.toDataURL('image/png');
+})();
+
+// Lo que se ve en el reproductor y en la pantalla bloqueada.
+function anunciar(cancion) {
+  const foto = portadas.get(cancion.id) || portadaPropia;
+  $('titulo').textContent = cancion.nombre;
+  $('caratula').src = foto;
+  $('caratula').hidden = false;
+  if ('mediaSession' in navigator) {
+    const l = listas.find(x => x.id === origen);
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: cancion.nombre, artist: l ? l.nombre : 'Mi Música', artwork: [{ src: foto }],
+    });
+  }
+}
+
+// --- Reproductor ---
+function cancionesDe(idLista) {
+  if (idLista === null) return canciones;
+  const l = listas.find(x => x.id === idLista);
+  return l ? l.ids.map(id => canciones.find(c => c.id === id)).filter(Boolean) : [];
+}
+
+function cargar(cancion, reproducir) {
+  actualId = cancion.id;
+  if (urlActual) URL.revokeObjectURL(urlActual);
+  urlActual = URL.createObjectURL(cancion.archivo);
+  audio.src = urlActual;
+  pintarProgreso();
+  marcar();
+  anunciar(cancion);
+  if (reproducir) tocar();
+}
+
+// Las canciones que van a sonar, en su orden (el de la lista o el mezclado).
+function cola() {
+  let normal = cancionesDe(origen);
+  if (!normal.length) { origen = null; normal = canciones; }
+  if (!aleatorio) return normal;
+  const ids = normal.map(c => c.id);
+  const nuevo = !orden.length;
+  orden = orden.filter(id => ids.includes(id));
+  const faltan = ids.filter(id => !orden.includes(id));
+  // Las que faltan entran en posiciones al azar.
+  for (const id of faltan) orden.splice(Math.floor(Math.random() * (orden.length + 1)), 0, id);
+  // Al mezclar de cero, la que suena va primero para que detrás queden todas las demás.
+  if (nuevo && orden.includes(actualId)) orden = [actualId, ...orden.filter(id => id !== actualId)];
+  return orden.map(id => normal.find(c => c.id === id));
+}
+
+// Siguiente (+1) o anterior (-1) dentro de lo que está sonando.
+function mover(paso) {
+  const c = cola();
+  if (!c.length) return;
+  let i = c.findIndex(x => x.id === actualId);
+  if (i === -1 && paso < 0) i = 0;
+  cargar(c[(i + paso + c.length) % c.length], true);
+}
+
+// Cuando una canción termina sola.
+function alTerminar() {
+  if (repetir === 'no' && cola().at(-1)?.id === actualId) return;
+  mover(1);
+}
+
+function pintarModos() {
+  audio.loop = repetir === 'una';
+  $('aleatorio').classList.toggle('activo', aleatorio);
+  $('aleatorio').setAttribute('aria-pressed', aleatorio);
+  $('repetir').classList.toggle('activo', repetir !== 'no');
+  $('repetir').classList.toggle('una', repetir === 'una');
+  $('repetir').setAttribute('aria-label', { todo: 'Repetir lista', una: 'Repetir canción', no: 'Sin repetir' }[repetir]);
+}
+
+function tocar() {
+  audio.play().catch(e => console.warn('No se pudo reproducir:', e.name));
+}
+
+function vaciarReproductor() {
+  actualId = null;
+  if (urlActual) URL.revokeObjectURL(urlActual);
+  urlActual = null;
+  audio.removeAttribute('src');
+  audio.load();
+  $('titulo').textContent = 'Nada sonando';
+  $('caratula').hidden = true;
+  $('play').classList.remove('sonando');
+  pintarProgreso();
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+}
+
+// --- Pantalla ---
+function marcar() {
+  for (const li of lista.children) {
+    li.classList.toggle('actual', vista === origen && Number(li.dataset.id) === actualId);
+  }
+}
+
+function boton(texto, clase, alTocar) {
+  const b = document.createElement('button');
+  b.textContent = texto;
+  b.className = clase;
+  b.onclick = alTocar;
+  return b;
+}
+
+// El cuadrito de color de cada canción: el color sale de su número, así no cambia.
+function portadaYNombre(cancion) {
+  const portada = document.createElement('span');
+  portada.className = 'portada';
+  portada.style.setProperty('--tono', (cancion.id * 67) % 360);
+  const foto = portadas.get(cancion.id);
+  if (foto) portada.style.backgroundImage = `url("${foto}")`;
+  else portada.textContent = '♪';
+  const nombre = document.createElement('span');
+  nombre.className = 'nombre';
+  nombre.textContent = cancion.nombre;
+  return [portada, nombre];
+}
+
+function fila(cancion) {
+  const li = document.createElement('li');
+  li.dataset.id = cancion.id;
+  if (eligiendo) {
+    const l = listas.find(x => x.id === vista);
+    const etiqueta = document.createElement('label');
+    etiqueta.className = 'cancion';
+    const casilla = document.createElement('input');
+    casilla.type = 'checkbox';
+    casilla.checked = l.ids.includes(cancion.id);
+    casilla.onchange = async () => {
+      l.ids = l.ids.filter(id => id !== cancion.id);
+      if (casilla.checked) l.ids.push(cancion.id);
+      await guardarLista(l);
+      pintarVistas();
+    };
+    etiqueta.append(...portadaYNombre(cancion), casilla);
+    li.append(etiqueta);
+    return li;
+  }
+  const tocarEsta = boton('', 'cancion', () => { origen = vista; orden = []; cargar(cancion, true); });
+  tocarEsta.append(...portadaYNombre(cancion));
+  const x = boton('✕', 'quitar', () => quitar(cancion));
+  x.setAttribute('aria-label', 'Quitar ' + cancion.nombre);
+  li.append(tocarEsta, x);
+  return li;
+}
+
+function irA(id) {
+  vista = id;
+  eligiendo = false;
+  pintar();
+}
+
+function pintarVistas() {
+  const chip = (texto, id) => boton(texto, vista === id ? 'activa' : '', () => irA(id));
+  $('vista').replaceChildren(
+    chip('Biblioteca · ' + canciones.length, null),
+    ...listas.map(l => chip(l.nombre + ' · ' + cancionesDe(l.id).length, l.id)),
+    boton('＋ Nueva lista', 'nueva', nuevaLista),
+  );
+}
+
+function pintar() {
+  pintarVistas();
+  const enLista = vista !== null;
+  $('renombrar').hidden = $('borrarLista').hidden = !enLista;
+  $('importar').hidden = enLista;
+  $('elegirDeBiblioteca').hidden = !enLista;
+  $('elegirDeBiblioteca').textContent = eligiendo ? '✓ Listo' : '＋ Elegir canciones';
+
+  const visibles = eligiendo ? canciones : cancionesDe(vista);
+  lista.replaceChildren(...visibles.map(fila));
+  marcar();
+  aviso.textContent = visibles.length ? '' : enLista && !eligiendo ? 'Esta lista está vacía.' : 'Aún no hay canciones.';
+}
+
+async function recargar() {
+  canciones = await leer('canciones');
+  listas = await leer('listas');
+  pintar();
+  if (actualId === null && canciones.length) cargar(canciones[0], false);
+  leerPortadas();
+}
+
+// --- Acciones ---
+async function anadir(archivos) {
+  aviso.textContent = 'Guardando…';
+  let fallos = 0;
+  for (const f of archivos) {
+    const nombre = f.name.replace(/\.[^.]+$/, '');
+    // Si ya está (mismo nombre y tamaño), no se guarda dos veces.
+    if (canciones.some(c => c.nombre === nombre && c.archivo.size === f.size)) continue;
+    try {
+      await enAlmacen('canciones', 'readwrite', a => a.add({ nombre, archivo: f }));
+    } catch (e) {
+      console.warn('No se pudo guardar:', e?.name);
+      fallos++;
+    }
+  }
+  await recargar();
+  if (fallos) aviso.textContent = `No se pudieron guardar ${fallos} canciones. Puede que falte espacio.`;
+}
+
+// En una lista solo se saca de la lista; en la biblioteca se borra del todo.
+async function quitar(cancion) {
+  if (vista !== null) {
+    const l = listas.find(x => x.id === vista);
+    l.ids = l.ids.filter(id => id !== cancion.id);
+    await guardarLista(l);
+    return pintar();
+  }
+  if (!confirm(`¿Quitar "${cancion.nombre}" de la biblioteca y de todas las listas?`)) return;
+  await enAlmacen('canciones', 'readwrite', a => a.delete(cancion.id));
+  for (const l of listas.filter(x => x.ids.includes(cancion.id))) {
+    l.ids = l.ids.filter(id => id !== cancion.id);
+    await guardarLista(l);
+  }
+  if (actualId === cancion.id) vaciarReproductor();
+  await recargar();
+}
+
+async function nuevaLista() {
+  const nombre = prompt('Nombre de la lista nueva:')?.trim();
+  if (!nombre) return;
+  vista = await guardarLista({ nombre, ids: [] });
+  eligiendo = canciones.length > 0;
+  await recargar();
+}
+
+$('renombrar').onclick = async () => {
+  const l = listas.find(x => x.id === vista);
+  const nombre = prompt('Nuevo nombre:', l.nombre)?.trim();
+  if (!nombre) return;
+  l.nombre = nombre;
+  await guardarLista(l);
+  pintar();
+};
+
+$('borrarLista').onclick = async () => {
+  const l = listas.find(x => x.id === vista);
+  if (!confirm(`¿Borrar la lista "${l.nombre}"? Las canciones siguen en la biblioteca.`)) return;
+  await enAlmacen('listas', 'readwrite', a => a.delete(l.id));
+  if (origen === l.id) origen = null;
+  vista = null;
+  eligiendo = false;
+  await recargar();
+};
+
+$('elegirDeBiblioteca').onclick = () => { eligiendo = !eligiendo; pintar(); };
+
+$('archivos').addEventListener('change', async e => {
+  await anadir([...e.target.files]);
+  e.target.value = '';
+});
+
+$('anterior').onclick = () => mover(-1);
+$('siguiente').onclick = () => mover(1);
+$('play').onclick = () => audio.paused ? tocar() : audio.pause();
+audio.addEventListener('ended', alTerminar);
+$('aleatorio').onclick = () => {
+  aleatorio = !aleatorio;
+  orden = [];
+  localStorage.setItem('aleatorio', aleatorio ? 'si' : 'no');
+  pintarModos();
+  if (aleatorio) cola(); // mezcla ya, con la canción actual primero
+};
+$('repetir').onclick = () => {
+  repetir = { todo: 'una', una: 'no', no: 'todo' }[repetir];
+  localStorage.setItem('repetir', repetir);
+  pintarModos();
+};
+pintarModos();
+audio.addEventListener('play', () => $('play').classList.add('sonando'));
+audio.addEventListener('pause', () => $('play').classList.remove('sonando'));
+for (const evento of ['timeupdate', 'loadedmetadata']) audio.addEventListener(evento, pintarProgreso);
+$('progreso').oninput = e => {
+  if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration;
+};
+
+function reloj(segundos) {
+  const s = Math.floor(segundos) || 0;
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+function pintarProgreso() {
+  const total = Number.isFinite(audio.duration) ? audio.duration : 0;
+  $('progreso').value = total ? audio.currentTime / total * 1000 : 0;
+  $('transcurrido').textContent = reloj(audio.currentTime);
+  $('duracion').textContent = reloj(total);
+}
+
+if ('mediaSession' in navigator) {
+  const acciones = {
+    play: tocar,
+    pause: () => audio.pause(),
+    previoustrack: () => mover(-1),
+    nexttrack: () => mover(1),
+  };
+  for (const [nombre, accion] of Object.entries(acciones)) navigator.mediaSession.setActionHandler(nombre, accion);
+}
+
+addEventListener('unhandledrejection', e => { aviso.textContent = `Algo falló: ${e.reason?.name || e.reason}`; });
+
+// Instalación: guardar la app para usarla sin internet y pedir que no se borren las canciones.
+// Solo funciona con https (la versión publicada) o en localhost.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Sin modo sin conexión:', e.name));
+navigator.storage?.persist?.();
+
+recargar().catch(() => { aviso.textContent = 'Este navegador no deja guardar canciones (¿pestaña privada?).'; });
+</script>
+</body>
+</html>
